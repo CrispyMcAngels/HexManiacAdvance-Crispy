@@ -4,6 +4,7 @@
       xmlns:hsg3hv="clr-namespace:HavenSoft.HexManiac.WPF.Controls"
       xmlns:hshmcvm="clr-namespace:HavenSoft.HexManiac.Core.ViewModels;assembly=HexManiac.Core"
       xmlns:mapvm="clr-namespace:HavenSoft.HexManiac.Core.ViewModels.Map;assembly=HexManiac.Core"
+      xmlns:studiovm="clr-namespace:HavenSoft.HexManiac.Core.ViewModels.TilesetStudio;assembly=HexManiac.Core"
       xmlns:hsv="clr-namespace:HavenSoft.HexManiac.WPF.Resources"
       xmlns:sys="clr-namespace:System;assembly=mscorlib"
       Icon="..\Resources\AppIcon.ico"
@@ -674,6 +675,9 @@
                               </DataTemplate>
                               <DataTemplate DataType="{x:Type hshmcvm:DexReorderTab}">
                                  <hsg3hv:DexReorderView />
+                              </DataTemplate>
+                              <DataTemplate DataType="{x:Type studiovm:TilesetStudioViewModel}">
+                                 <hsg3hv:TilesetStudioView />
                               </DataTemplate>
                               <DataTemplate DataType="{x:Type hshmcvm:ImageEditorViewModel}">
                                  <hsg3hv:ImageEditorView />

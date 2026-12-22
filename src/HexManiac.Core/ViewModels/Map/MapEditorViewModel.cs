@@ -187,6 +187,119 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
 
       public ObservableCollection<string> CollisionOptions { get; } = new();
 
+      #region Movement permissions layer (Crispy, like AdvanceMap)
+
+      private bool movementMode;
+      /// <summary> The map shows the movement value of every cell, and clicks paint movement values instead of blocks. </summary>
+      public bool MovementMode {
+         get => movementMode;
+         set => Set(ref movementMode, value, old => {
+            if (primaryMap != null) primaryMap.ShowMovement = movementMode;
+            if (movementMode) {
+               SelectedEvent = null;
+               DrawMultipleTiles = false;
+               if (primaryMap?.BlockEditor != null) primaryMap.BlockEditor.ShowTiles = false;
+               if (MovementChips.Count == 0) {
+                  for (int v = 0; v < MovementPermissions.Count; v++) {
+                     var captured = v;
+                     MovementChips.Add(new MovementChipViewModel { Value = v, Select = new TilesetStudio.StudioCommand(() => MovementValue = captured) });
+                  }
+               }
+               RefreshMovementChips();
+            }
+            NotifyPropertiesChanged(nameof(MovementInfo));
+         });
+      }
+
+      private int movementValue = 0x0C;
+      public int MovementValue {
+         get => movementValue;
+         set {
+            if (value < 0 || value >= MovementPermissions.Count) return;
+            Set(ref movementValue, value, old => { RefreshMovementChips(); NotifyPropertiesChanged(nameof(MovementInfo), nameof(MovementValueText), nameof(MovementValueColor)); });
+         }
+      }
+      public string MovementValueText => MovementPermissions.Hex(movementValue);
+      public string MovementValueColor => MovementPermissions.HexColor(movementValue);
+      public string MovementInfo => MovementPermissions.Explain(movementValue);
+
+      /// <summary> The 64 movement values, in 4 columns (collision 0-3) x 16 rows (elevation 0-15). </summary>
+      public ObservableCollection<MovementChipViewModel> MovementChips { get; } = new();
+
+      private void RefreshMovementChips() {
+         if (MovementChips.Count == 0) return;
+         var counts = primaryMap?.CountMovement() ?? new int[MovementPermissions.Count];
+         foreach (var chip in MovementChips) { chip.IsSelected = chip.Value == movementValue; chip.Cells = counts[chip.Value]; }
+      }
+
+      private Point movementDrawStart, movementDrawLast;
+      private int[,] movementBackup;
+
+      private void MovementDown(BlockMapViewModel map, double x, double y, PrimaryInteractionStart click) {
+         var p = ToBoundedMapTilePosition(map, x, y, 1, 1);
+         if ((click & PrimaryInteractionStart.DoubleClick) != 0) {
+            // fill: every connected cell with the same value (the first click of the double-click already painted the cell, so read the value under it from before)
+            var before = movementClickBefore;
+            if (before >= 0 && before != movementValue) map.PaintMovement(history.CurrentChange, movementValue, p.X, p.Y, before);
+            interactionType = PrimaryInteractionType.None;
+            history.ChangeCompleted();
+            RefreshMovementChips();
+            return;
+         }
+         movementDrawStart = movementDrawLast = p;
+         map.ForgetLastDraw();   // a new click always paints, even on the cell painted last
+         if ((click & PrimaryInteractionStart.ControlClick) != 0) {
+            interactionType = PrimaryInteractionType.RectangleDraw;
+            movementBackup = map.ReadRectangle(p.X, p.Y, 1, 1);
+            map.RepeatBlock(() => history.CurrentChange, new[] { -1 }, movementValue, p.X, p.Y, 1, 1, true);
+         } else {
+            interactionType = PrimaryInteractionType.Draw;
+            movementClickBefore = map.GetMovement(p.X, p.Y);
+            map.DrawBlock(history.CurrentChange, -1, movementValue, p.X, p.Y);
+         }
+         MovementHover(map, x, y);
+      }
+      private int movementClickBefore = -1;
+
+      private void MovementMove(double x, double y) {
+         var map = primaryMap;
+         if (map == null) return;
+         var p = ToBoundedMapTilePosition(map, x, y, 1, 1);
+         if (interactionType == PrimaryInteractionType.Draw) {
+            if (p != movementDrawLast) movementClickBefore = -1;   // a drag is not the first half of a double-click
+            map.DrawBlock(history.CurrentChange, -1, movementValue, p.X, p.Y);
+            movementDrawLast = p;
+            MovementHover(map, x, y);
+         } else if (interactionType == PrimaryInteractionType.RectangleDraw) {
+            // put back the cells of the previous rectangle, then paint the new one
+            var (l0, t0) = (Math.Min(movementDrawStart.X, movementDrawLast.X), Math.Min(movementDrawStart.Y, movementDrawLast.Y));
+            if (movementBackup != null) map.RepeatBlocks(() => history.CurrentChange, movementBackup, l0, t0, movementBackup.GetLength(0), movementBackup.GetLength(1), false);
+            movementDrawLast = p;
+            var (left, top) = (Math.Min(movementDrawStart.X, p.X), Math.Min(movementDrawStart.Y, p.Y));
+            var (w, h) = (Math.Abs(movementDrawStart.X - p.X) + 1, Math.Abs(movementDrawStart.Y - p.Y) + 1);
+            movementBackup = map.ReadRectangle(left, top, w, h);
+            map.RepeatBlock(() => history.CurrentChange, new[] { -1 }, movementValue, left, top, w, h, true);
+            UpdateHover(map, left, top, w, h);
+            HoverPoint += $" · {MovementPermissions.Describe(movementValue)}";
+         }
+      }
+
+      private void MovementUp() {
+         movementBackup = null;
+         history.ChangeCompleted();
+         interactionType = PrimaryInteractionType.None;
+         RefreshMovementChips();
+      }
+
+      private void MovementHover(BlockMapViewModel map, double x, double y) {
+         var p = ToBoundedMapTilePosition(map, x, y, 1, 1);
+         UpdateHover(map, p.X, p.Y, 1, 1);
+         var v = map.GetMovement(p.X, p.Y);
+         if (v >= 0) HoverPoint += $" · {MovementPermissions.Describe(v)}";
+      }
+
+      #endregion
+
       public bool BlockSelectionToggle { get; private set; }
       public double HighlightBlockX => (drawBlockIndex % BlockMapViewModel.BlocksPerRow) * Blocks.SpriteScale * 16;
       public double HighlightBlockY => (drawBlockIndex / BlockMapViewModel.BlocksPerRow) * Blocks.SpriteScale * 16;
@@ -217,6 +330,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
             Tutorials.Complete(Tutorial.ToolbarUndo_Undo);
             HideEvents = false;
             Refresh();
+            if (movementMode) RefreshMovementChips();
          },
          () => history.Undo.CanExecute(default));
       public ICommand Redo => StubCommand(ref redo,
@@ -224,6 +338,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
             history.Redo.Execute();
             HideEvents = false;
             Refresh();
+            if (movementMode) RefreshMovementChips();
          },
          () => history.Redo.CanExecute(default));
       public ICommand Copy => null;
@@ -486,6 +601,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
                primaryMap.DeselectEvent();
                primaryMap.ShowBeneath = false;
                primaryMap.IsSelected = false;
+               primaryMap.ShowMovement = false;
             }
             primaryMap = map;
             primaryMap.BlockEditor.BlockIndex = drawBlockIndex;
@@ -500,7 +616,9 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
                primaryMap.RequestClearMapCaches += HandleClearMapCaches;
                primaryMap.ShowBeneath = ShowBeneath;
                primaryMap.IsSelected = true;
+               primaryMap.ShowMovement = movementMode;
             }
+            if (movementMode) RefreshMovementChips();
             selectedEvent = null;
             NotifyPropertiesChanged(nameof(Blocks), nameof(Name), nameof(ShowEventPanel));
          }
@@ -643,6 +761,12 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
       public object Hover(double x, double y) {
          var map = MapUnderCursor(x, y);
          if (map == null) return EmptyTooltip;
+         if (movementMode) {
+            if (interactionType == PrimaryInteractionType.RectangleDraw) return EmptyTooltip;
+            map.HoverPoint = ToPixelPosition(map, x, y);
+            MovementHover(map, x, y);
+            return EmptyTooltip;
+         }
          if (drawMultipleTiles && tilesToDraw != null) {
             var p = ToBoundedMapTilePosition(map, x, y, tilesToDraw.GetLength(0), tilesToDraw.GetLength(1));
             if (interactionType == PrimaryInteractionType.Draw) {
@@ -737,6 +861,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
             return;
          }
          PrimaryMap = map;
+         if (movementMode) { MovementDown(map, x, y, click); return; }
 
          var prevEvent = SelectedEvent;
          var ev = map.EventsUnderCursor(x, y);
@@ -757,6 +882,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
       }
 
       public void PrimaryMove(double x, double y) {
+         if (movementMode) { MovementMove(x, y); return; }
          if (interactionType == PrimaryInteractionType.Draw) DrawMove(x, y);
          if (interactionType == PrimaryInteractionType.RectangleDraw) RectangleDrawMove(x, y);
          if (interactionType == PrimaryInteractionType.Draw9Grid) Draw9Grid(x, y);
@@ -765,6 +891,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
       }
 
       public void PrimaryUp(double x, double y) {
+         if (movementMode && !withinEventCreationInteraction) { if (interactionType != PrimaryInteractionType.None) MovementUp(); return; }
          if (interactionType == PrimaryInteractionType.Event || withinEventCreationInteraction) EventUp(x, y);
          else if (interactionType == PrimaryInteractionType.Draw) DrawUp(x, y);
          else if (interactionType == PrimaryInteractionType.RectangleDraw) DrawUp(x, y);
@@ -1104,6 +1231,12 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
          SelectedEvent = null;
          selectDownPosition = ToBoundedMapTilePosition(map, x, y, 1, 1);
          UpdateHover(PrimaryMap, selectDownPosition.X, selectDownPosition.Y, 1, 1);
+         if (movementMode) {
+            var picked = map.GetMovement(selectDownPosition.X, selectDownPosition.Y);
+            if (picked >= 0) MovementValue = picked;
+            MovementHover(map, x, y);
+            return SelectionInteractionResult.None;
+         }
          var ev = map.EventsUnderCursor(x, y);
          if (ev != null && ev.Count > 0) {
             ShowEventContextMenu(ev.Last());
@@ -1118,6 +1251,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
       }
 
       public void SelectMove(double x, double y) {
+         if (movementMode) return;
          var map = MapUnderCursor(x, y);
          if (map != primaryMap) return;
          if (x < map.LeftEdge || x > map.LeftEdge + map.PixelWidth * map.SpriteScale) return;
@@ -1132,6 +1266,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
 
       public void SelectUp(double x, double y) {
          interactionType = PrimaryInteractionType.None;
+         if (movementMode) return;
          var map = MapUnderCursor(x, y);
          if (map != primaryMap) return;
          if (x < map.LeftEdge || x > map.LeftEdge + map.PixelWidth * map.SpriteScale) return;

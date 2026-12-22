@@ -26,18 +26,29 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
          if (res == null || res.Imgs.Count == 0) { output.Add("carica qualche immagine"); return output; }
          if (input.AddMode) {
             if (!input.AddActive) { output.Add("il tileset secondario di questa mappa non si legge"); return output; }
-            var st = StudioEngine.Stats(input, res, G.S);
-            var tot = res.Groups[G.S].Finals.Count;
-            if (st.Pals > 0) output.Add($"{st.Pals} palette \"fuori\": una parte della grafica non entra nelle palette esistenti");
-            if (tot > lim.SecondaryTiles) output.Add($"{tot} tile su {lim.SecondaryTiles}");
-            if (st.UnplacedBlocks > 0) output.Add($"{st.UnplacedBlocks} blocchi senza posto");
-            if (st.Conflicts > 0) output.Add($"{st.Conflicts} blocchi in conflitto (sovrascrittura da confermare o posizione da cambiare)");
+            foreach (var g in G.Both) {
+               if (!res.Imgs.Any(i => i.Img.Target == g)) continue;
+               var name = g == G.P ? "Primario: " : input.AddPrimary ? "Secondario: " : "";
+               if (g == G.P && !input.Existing.Share.Valid) { output.Add($"Primario: non riesco a capire quali mappe lo usano ({input.Existing.Share.Error})"); continue; }
+               var st = StudioEngine.Stats(input, res, g);
+               var tot = res.Groups[g].Finals.Count;
+               if (st.Over > 0) {
+                  var outs = res.Parts.Where(p => p.Bin != null && p.Bin.Value.B >= lim.TotalPals && StudioEngine.ExtraGroupOf(input, res, p.Bin.Value.B) == g).Select(p => StudioEngine.PartName(res, p)).ToList();
+                  if (res.PerTile || outs.Count == 0) output.Add($"{name}{st.Pals} palette \"fuori\": una parte della grafica non entra nelle palette esistenti");
+                  else output.Add($"{name}{string.Join(", ", outs)}: non {(outs.Count == 1 ? "entra" : "entrano")} nelle palette {(g == G.P ? "del primario" : "esistenti")} (nei Consigli puoi sovrascriverne una)");
+               }
+               if (tot > lim.MaxTiles(g)) output.Add(g == G.P ? $"Primario: mancano {tot - lim.MaxTiles(g)} tile liberi (nessun tile del primario è libero in tutte le mappe che lo usano)" : $"{name}{tot} tile su {lim.MaxTiles(g)}");
+               if (st.UnplacedBlocks > 0) output.Add($"{name}{st.UnplacedBlocks} blocchi senza posto");
+               if (st.Conflicts > 0) output.Add($"{name}{st.Conflicts} blocchi in conflitto (sovrascrittura da confermare o posizione da cambiare)");
+            }
             return output;
          }
          foreach (var g in G.Both) {
             if (!res.Imgs.Any(i => i.Img.Target == g)) continue;
             var st = StudioEngine.Stats(input, res, g);
             if (st.Pals > lim.MaxPals(g)) output.Add($"{G.Name(g)}: {st.Pals} palette su {lim.MaxPals(g)}");
+            foreach (var p in res.Parts.Where(p => p.PinFailed && res.ById.TryGetValue(p.ImageId, out var pi) && pi.Img.Target == g))
+               output.Add($"{StudioEngine.PartName(res, p)} non entra nella palette {p.Pin} che hai scelto (troppi colori insieme)");
             if (st.Tiles > lim.MaxTiles(g)) output.Add($"{G.Name(g)}: {st.Tiles} tile su {lim.MaxTiles(g)}");
             if (st.Blocks > lim.MaxBlocks(g)) output.Add($"{G.Name(g)}: {st.Blocks} blocchi su {lim.MaxBlocks(g)}");
          }
@@ -61,70 +72,103 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       private static StudioApplyResult Cancelled() => new() { Done = false, Message = $"{Title}: importazione annullata, la ROM non è stata modificata." };
 
       private static StudioApplyResult ApplyAdd(IDataModel model, ChangeHistory<ModelDelta> history, IFileSystem fs, ModelArrayElement layout, int bank, int map, StudioInput input, StudioResult res) {
-         var ex = input.Existing; var lim = input.Limits; var raw = ex.Raw[G.S];
-         var users = raw.Users;
+         var ex = input.Existing; var lim = input.Limits;
+         var gr = res.Groups[G.S];
          var cancel = Option(2, "Annulla", "Non scrivere niente", "Esci senza modificare la ROM.");
-         VisualOption[] options; string prompt;
-         if (users > 1) {
-            options = new[] {
-               Option(1, $"Tutte le {users} mappe", "Consigliato", "Il tileset resta quello di sempre, con in più la nuova grafica: le altre mappe non cambiano (tranne eventuali blocchi che hai scelto di sovrascrivere)."),
-               Option(0, $"Solo la mappa {bank}.{map}", "Crea una copia", "Copia il tileset solo per questa mappa e aggiunge la grafica lì. Le altre mappe restano col tileset di prima."),
-               cancel };
-            prompt = $"Mappa {bank}.{map}: il suo tileset secondario è usato da {users} layout. Dove aggiungere la nuova grafica?";
-         } else {
-            options = new[] { Option(1, $"Aggiungi alla mappa {bank}.{map}", "Tileset secondario", "Aggiunge la nuova grafica al tileset di questa mappa."), cancel };
-            prompt = $"Aggiungere la nuova grafica al tileset secondario della mappa {bank}.{map}?";
+         // which tilesets change: new tiles / blocks / colours in their palette slots
+         bool Changes(int g) => StudioEngine.Stats(input, res, g) is var st && (st.Tiles > 0 || st.Blocks > 0 || st.Overwrite > 0 || st.Colors > 0 || res.SlotChanges.Values.Any(c => c.Slot >= lim.FirstSlot(g) && c.Slot < lim.FirstSlot(g) + lim.MaxPals(g)));
+         var plan = new List<(int g, bool copy)>();
+         var texts = new Dictionary<int, string>();
+         foreach (var g in new[] { G.P, G.S }) {
+            if (!Changes(g)) continue;
+            var raw = ex.Raw[g];
+            var users = g == G.P ? Math.Max(raw.Users, ex.Share.Layouts) : raw.Users;
+            int a = lim.FirstSlot(g), b = a + lim.MaxPals(g);
+            var changes = res.SlotChanges.Values.Where(c => c.Overwritten && c.Slot >= a && c.Slot < b).OrderBy(c => c.Slot).ToList();
+            var ownBlocks = changes.SelectMany(c => c.Blocks).Distinct().Count();
+            var otherBlocks = changes.Sum(c => c.OtherBlocks);
+            var changedBlocks = ownBlocks + otherBlocks;
+            var slotList = string.Join(", ", changes.Select(c => c.Slot));
+            var overText = changes.Count == 0 ? "" : $" Palette sovrascritte: {slotList} ({changedBlocks} blocchi esistenti cambiano colore" +
+               (otherBlocks > 0 ? $": {ownBlocks} nei tileset di questa mappa, {otherBlocks} in altri tileset secondari che usano lo stesso primario" : "") + ").";
+            var overCopyText = changes.Count == 0 ? "" : $" Palette sovrascritte: {slotList} ({ownBlocks} blocchi esistenti cambiano colore, solo in questa mappa).";
+            texts[g] = overText;
+            var label = g == G.P ? "primario" : "secondario";
+            VisualOption[] options; string prompt;
+            if (users > 1) {
+               options = new[] {
+                  Option(1, $"Tutte le {users} mappe", "Consigliato", $"Il tileset {label} resta quello di sempre, con in più la nuova grafica nei posti liberi: le altre mappe non cambiano (tranne eventuali blocchi che hai scelto di sovrascrivere)." +
+                     (changedBlocks > 0 ? $" Attenzione: le palette sovrascritte cambiano colore anche nelle altre mappe." : "")),
+                  Option(0, $"Solo la mappa {bank}.{map}", "Crea una copia", $"Copia il tileset {label} solo per questa mappa e aggiunge la grafica lì. Le altre mappe restano col tileset di prima." +
+                     (changedBlocks > 0 ? $" Le palette sovrascritte cambiano solo qui ({ownBlocks} blocchi)." : "") +
+                     (g == G.P ? " (Le altre mappe che usano lo stesso secondario non vedranno la grafica nuova del primario.)" : "")),
+                  cancel };
+               prompt = g == G.P
+                  ? $"Mappa {bank}.{map}: il tileset PRIMARIO è condiviso da {users} layout. La nuova grafica va nei suoi posti liberi (tile, colori e blocchi che nessuna di quelle mappe usa). Dove aggiungerla?" + overText
+                  : $"Mappa {bank}.{map}: il suo tileset secondario è usato da {users} layout. Dove aggiungere la nuova grafica?" + overText;
+            } else {
+               options = new[] { Option(1, $"Aggiungi alla mappa {bank}.{map}", $"Tileset {label}", $"Aggiunge la nuova grafica al tileset {label} di questa mappa."), cancel };
+               prompt = $"Aggiungere la nuova grafica al tileset {label} della mappa {bank}.{map}?" + overText;
+            }
+            var choice = fs.ShowOptions(Title, prompt, null, options);
+            if (choice != 0 && choice != 1) return Cancelled();
+            if (choice == 0) texts[g] = overCopyText;
+            plan.Add((g, choice == 0));
          }
-         var choice = fs.ShowOptions(Title, prompt, null, options);
-         if (choice != 0 && choice != 1) return Cancelled();
-         var copy = choice == 0;
+         if (plan.Count == 0) return Cancelled();
 
          var token = history.CurrentChange;
-         if (copy) {
-            var bs0 = layout.GetSubTable(Format.SecondaryBlockset)[0];
-            var newStruct = MapRepointer.DuplicateData(model, history, bs0.Start, 24);
-            layout.SetAddress(Format.SecondaryBlockset, newStruct);
-         }
-         var bs = layout.GetSubTable(Format.SecondaryBlockset)[0];
-
-         var gr = res.Groups[G.S]; var pl = res.Blocks.Place;
-         // tiles: existing + new ones (in recycled slots or appended)
-         var tiles = new byte[gr.Finals.Count * 32];
-         Array.Copy(raw.Tiles, tiles, Math.Min(raw.Tiles.Length, tiles.Length));
-         int newTiles = 0;
-         for (int k = 0; k < gr.Finals.Count; k++) {
-            var f = gr.Finals[k];
-            if (f == null || f.Existing) continue;
-            Array.Copy(StudioExisting.Pack(f.Data), 0, tiles, k * 32, 32);
-            newTiles++;
-         }
-         // palettes: only the new colours, in free indices of the secondary's palettes
-         var pal = (byte[])raw.Pal.Clone();
-         int newColors = 0;
-         for (int s = lim.PrimaryPals; s < lim.TotalPals && s < gr.Added.Count; s++) {
-            foreach (var (idx, color) in gr.Added[s]) {
-               pal[s * 32 + idx * 2] = (byte)(color & 0xFF);
-               pal[s * 32 + idx * 2 + 1] = (byte)((color >> 8) & 0x7F);
-               newColors++;
+         var pendings = new List<Pending>();
+         var lines = new List<string>();
+         foreach (var (g, copy) in plan) {
+            var raw = ex.Raw[g];
+            var field = g == G.P ? Format.PrimaryBlockset : Format.SecondaryBlockset;
+            if (copy) {
+               var bs0 = layout.GetSubTable(field)[0];
+               var newStruct = MapRepointer.DuplicateData(model, history, bs0.Start, 24);
+               layout.SetAddress(field, newStruct);
             }
+            var bs = layout.GetSubTable(field)[0];
+            var gt = res.Groups[g]; var pl = res.Blocks.Places[g];
+            // tiles: existing + new ones (in free places or appended)
+            var tiles = new byte[gt.Finals.Count * 32];
+            Array.Copy(raw.Tiles, tiles, Math.Min(raw.Tiles.Length, tiles.Length));
+            int newTiles = 0;
+            for (int k = 0; k < gt.Finals.Count; k++) {
+               var f = gt.Finals[k];
+               if (f == null || f.Existing) continue;
+               Array.Copy(StudioExisting.Pack(f.Data), 0, tiles, k * 32, 32);
+               newTiles++;
+            }
+            // palettes: only the new colours, in free (or overwritten) indices of this tileset's slots
+            var pal = (byte[])raw.Pal.Clone();
+            int newColors = 0;
+            for (int s = lim.FirstSlot(g); s < lim.FirstSlot(g) + lim.MaxPals(g) && s < gr.Added.Count; s++) {
+               foreach (var (idx, color) in gr.Added[s]) {
+                  pal[s * 32 + idx * 2] = (byte)(color & 0xFF);
+                  pal[s * 32 + idx * 2 + 1] = (byte)((color >> 8) & 0x7F);
+                  newColors++;
+               }
+            }
+            // blocks + attributes: existing ones kept, new ones in their slots
+            var maxSlot = pl != null && pl.Taken.Count > 0 ? pl.Taken.Keys.Max() : -1;
+            var nb = Math.Max(raw.BlockCount, maxSlot + 1);
+            var blocks = new byte[nb * 16]; Array.Copy(raw.Blocks, blocks, raw.Blocks.Length);
+            var attrs = new byte[nb * lim.AttrBytes]; Array.Copy(raw.Attrs, attrs, raw.Attrs.Length);
+            if (pl != null) foreach (var (slot, t) in pl.Taken) {
+               var c = t.im.Blocks[t.i].Content;
+               for (int j = 0; j < 8; j++) { blocks[slot * 16 + j * 2] = (byte)c.Words[j]; blocks[slot * 16 + j * 2 + 1] = (byte)(c.Words[j] >> 8); }
+               for (int b = 0; b < lim.AttrBytes; b++) attrs[slot * lim.AttrBytes + b] = (byte)(c.Attr >> (8 * b));
+            }
+            pendings.Add(new Pending { Blockset = bs, Compressed = raw.Compressed, Tiles = tiles, Pal = pal, Blocks = blocks, Attrs = attrs });
+            var users = g == G.P ? Math.Max(raw.Users, ex.Share.Layouts) : raw.Users;
+            var where = copy ? " (copia solo per questa mappa)" : users > 1 ? $" (tutte le {users} mappe che lo usano)" : "";
+            lines.Add($"{(g == G.P ? "primario" : "secondario")}{where}: {newTiles} tile nuovi, {newColors} colori nuovi, {pl?.Taken.Count ?? 0} blocchi ({pl?.Overwrite ?? 0} al posto di blocchi esistenti)." + texts[g]);
          }
-         // blocks + attributes: existing ones kept, new ones in their slots
-         var maxSlot = pl.Taken.Count > 0 ? pl.Taken.Keys.Max() : -1;
-         var nb = Math.Max(raw.BlockCount, maxSlot + 1);
-         var blocks = new byte[nb * 16]; Array.Copy(raw.Blocks, blocks, raw.Blocks.Length);
-         var attrs = new byte[nb * lim.AttrBytes]; Array.Copy(raw.Attrs, attrs, raw.Attrs.Length);
-         foreach (var (slot, t) in pl.Taken) {
-            var c = t.im.Blocks[t.i].Content;
-            for (int j = 0; j < 8; j++) { blocks[slot * 16 + j * 2] = (byte)c.Words[j]; blocks[slot * 16 + j * 2 + 1] = (byte)(c.Words[j] >> 8); }
-            for (int b = 0; b < lim.AttrBytes; b++) attrs[slot * lim.AttrBytes + b] = (byte)(c.Attr >> (8 * b));
-         }
-         var pending = new Pending { Blockset = bs, Compressed = raw.Compressed, Tiles = tiles, Pal = pal, Blocks = blocks, Attrs = attrs };
-         var (start, total) = Store(model, token, new[] { pending });
+         var (start, total) = Store(model, token, pendings);
          history.ChangeCompleted();
 
-         var where = copy ? " (copia solo per questa mappa)" : users > 1 ? $" e delle altre {users - 1} mappe che lo usano" : "";
-         var msg = $"{Title}: grafica aggiunta al secondario della mappa {bank}.{map}{where}. " +
-            $"{newTiles} tile nuovi, {newColors} colori nuovi, {pl.Taken.Count} blocchi ({pl.Overwrite} al posto di blocchi esistenti), scritti a {start:X6} ({total} byte). " +
+         var msg = $"{Title}: grafica aggiunta alla mappa {bank}.{map}. " + string.Join(" ", lines) + $" Scritti a {start:X6} ({total} byte). " +
             "Controlla la mappa, poi Ctrl+S per salvare oppure Ctrl+Z per annullare.";
          return new StudioApplyResult { Done = true, Message = msg, Start = start, Total = total };
       }
@@ -174,7 +218,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
             if (oldPal >= 0 && oldPal + 0x200 <= model.Count) Array.Copy(model.RawData, oldPal, pal, 0, 0x200);
             for (int b = 0; b < gr.Pals.Count; b++) {
                var s = StudioEngine.SlotOf(input, g, b);
-               if (s < 0) continue;
+               if (s < 0 || gr.Bins[b].Length == 0) continue;   // unused slots keep their old colours
                for (int k = 0; k < 16; k++) { pal[s * 32 + k * 2] = (byte)(gr.Pals[b][k] & 0xFF); pal[s * 32 + k * 2 + 1] = (byte)((gr.Pals[b][k] >> 8) & 0x7F); }
             }
             var blocks = new byte[bl.Count * 16]; var attrs = new byte[bl.Count * lim.AttrBytes];
@@ -183,7 +227,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
                for (int b = 0; b < lim.AttrBytes; b++) attrs[i * lim.AttrBytes + b] = (byte)(bl[i].Attr >> (8 * b));
             }
             pendings.Add(new Pending { Blockset = bs, Compressed = bs.GetValue("isCompressed") != 0, Tiles = tiles, Pal = pal, Blocks = blocks, Attrs = attrs });
-            var slots = Enumerable.Range(0, gr.Pals.Count).Select(b => StudioEngine.SlotOf(input, g, b)).Where(s => s >= 0).ToList();
+            var slots = Enumerable.Range(0, gr.Pals.Count).Where(b => gr.Bins[b].Length > 0).Select(b => StudioEngine.SlotOf(input, g, b)).Where(s => s >= 0).ToList();
             lines.Add($"{(g == G.P ? "primario" : "secondario")}: {gr.Finals.Count} tile, palette {(slots.Count > 0 ? string.Join(",", slots) : "nessuna")}, {bl.Count} blocchi{(copy ? ", copia solo per questa mappa" : "")}");
          }
          var (start, total) = Store(model, token, pendings);

@@ -44,8 +44,8 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
    public enum BlockMode { Bottom, Top }
    public enum OverflowMode { None, Auto, Reduce, Split }
 
-   /// <summary> Background of an image: one of its own (or another image's) blocks, or an existing block of the secondary blockset. </summary>
-   public record BgRef(bool Existing, int Slot, int ImageId, int Bx, int By);
+   /// <summary> Background of an image: one of its own (or another image's) blocks, or an existing block of a blockset (Group: primary or secondary). </summary>
+   public record BgRef(bool Existing, int Slot, int ImageId, int Bx, int By, int Group = G.S);
 
    public class PlaceRef {
       public int Slot { get; set; }
@@ -67,6 +67,8 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       public Dictionary<(int bx, int by), BlockMode> BlockModes { get; set; } = new();
       public BgRef Bg { get; set; }
       public PlaceRef Place { get; set; }
+      public Dictionary<int, int> PartSlot { get; set; } = new();   // palette part -> slot chosen by the user
+      public int Version { get; set; }                               // bumped by the pixel editor
 
       // quantized pixels (GBA colours, padded to multiples of 16), cached per transparency setting
       private Quant quant;
@@ -74,7 +76,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       public record Quant(int W, int H, int[] Px);
 
       public Quant GetQuant() {
-         var key = Trans + ":" + TransR + "," + TransG + "," + TransB;
+         var key = Trans + ":" + TransR + "," + TransG + "," + TransB + ":" + Version;
          if (quant != null && quantKey == key) return quant;
          int W = (this.W + 15) / 16 * 16, H = (this.H + 15) / 16 * 16;
          var px = new int[W * H];
@@ -97,7 +99,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
          return new StudioImage {
             Id = Id, Name = Name, W = W, H = H, Rgba = Rgba, Target = Target,
             Trans = Trans, TransR = TransR, TransG = TransG, TransB = TransB,
-            BlockModes = new(BlockModes), Bg = Bg, Place = Place?.Clone(),
+            BlockModes = new(BlockModes), Bg = Bg, Place = Place?.Clone(), PartSlot = new(PartSlot), Version = Version,
             quant = quant, quantKey = quantKey,
          };
       }
@@ -108,7 +110,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       }
    }
 
-   public enum DecisionKind { Overflow, Sub, KeepUnused }
+   public enum DecisionKind { Overflow, Sub, KeepUnused, PalSplit, Overwrite }
    public record ColorSub(int ImageId, int From, int To);
 
    public class Decision {
@@ -118,6 +120,8 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       public bool Split { get; init; }
       public List<ColorSub> Subs { get; init; }
       public string Label { get; init; }
+      public int N { get; init; }      // PalSplit: palettes for the image
+      public int Slot { get; init; }   // Overwrite: palette slot whose colours may be replaced
    }
 
    public record struct BinRef(int G, int B);
@@ -161,10 +165,50 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
    public class FixedBin {
       public int Slot;
       public bool Usable, ReadOnly;
+      public bool Overwritten;              // the user lets new colours replace the ones the blocks use
       public List<int> Colors = new();
       public int Cap;
       public int[] Pal;
       public HashSet<int> UsedIdx = new();
+      public int[] IdxUse = new int[16];    // existing blocks drawing with each index
+      public int Group = G.S;               // tileset the palette belongs to (add mode: slots 0-6 = primary)
+      public List<int> Original = new();    // colours of the locked indices before the import (a secondary may reuse them in a primary palette)
+      public bool Locked(int i) => !Overwritten && UsedIdx.Contains(i);
+   }
+
+   /// <summary> A palette's worth of one image: the tiles that share one palette. </summary>
+   public class ImgPart {
+      public int ImageId, Index;
+      public int[] Colors;                  // sorted
+      public List<UTile> Us = new();
+      public int Weight;
+      public BinRef? Bin;
+      public int Pin = -1;                  // slot chosen by the user
+      public bool PinFailed;                // doesn't fit the chosen slot
+      public string Letter => ((char)('A' + Index)).ToString();
+   }
+
+   /// <summary> How an image is spread over palettes (palettes per image mode). </summary>
+   public class ImgPalPlan {
+      public int Colors;                    // distinct colours of the image
+      public int Natural;                   // palettes needed without changing colours
+      public bool Decided;                  // the user chose the number of palettes
+      public int Wanted;                    // the number the user chose
+      public List<(int from, int to)> Merges = new();   // colours merged to fit in fewer palettes
+      public double MaxD;
+      public int MergedPx;
+      public List<ImgPart> Parts = new();
+   }
+
+   /// <summary> Add mode: an existing palette whose colours change. </summary>
+   public class SlotChange {
+      public int Slot;
+      public bool Overwritten;
+      public List<int> ChangedIdx = new();
+      public List<(int g, int b)> Blocks = new();   // existing blocks of this map's tilesets that change colour
+      public int OtherBlocks;                       // primary palette: blocks of the other secondaries that change colour
+      public int OtherTilesets;                     // ...in how many other secondaries
+      public int AllBlocks => Blocks.Count + OtherBlocks;
    }
 
    public class FinalTile {
@@ -186,6 +230,8 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       // add mode
       public List<List<(int idx, int color)>> Added = new();
       public int Extra;
+      public List<int> ExtraGroup = new();   // tileset each "outside" palette would belong to
+      public List<int> UnplacedGroups = new();
       public List<FixedBin> Fixed = new();
       public List<ColorSet> UnplacedSets = new();
    }
@@ -236,6 +282,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
    public record Unplaced(ImgResult Im, int N, string Reason);
 
    public class Placement {
+      public int Group = G.S;
       public Dictionary<int, (ImgResult im, int i)> Taken = new();
       public List<PlaceConflict> Conflicts = new();
       public List<Unplaced> Unplaced = new();
@@ -244,11 +291,14 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
 
    public class BlocksResult {
       public List<BlockContent>[] Out = { new(), new() };
-      public Placement Place;
+      public Placement[] Places = new Placement[2];   // add mode: where the new blocks go, per tileset
+      public Placement Place => Places[G.S];
    }
 
    public class GroupStats {
       public int Tiles, Pals, Colors, Blocks, Recycled, Overwrite, UnplacedBlocks, Conflicts;
+      public int Over;           // palettes beyond the limit (new mode) or outside the existing ones (add mode)
+      public int ChangedBlocks;  // add mode: existing blocks that change colour (overwritten palettes)
    }
 
    public class StudioResult {
@@ -259,6 +309,10 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       public Dictionary<int, ImgResult> ById = new();
       public BlocksResult Blocks;
       public bool Add;
+      public bool PerTile;
+      public Dictionary<int, ImgPalPlan> Plans = new();
+      public Dictionary<int, SlotChange> SlotChanges = new();
+      public IEnumerable<ImgPart> Parts => Plans.Values.SelectMany(p => p.Parts);
    }
 
    /// <summary> Everything the engine needs for one run. </summary>
@@ -268,19 +322,34 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       public bool AddMode;
       public bool ShapeLayout;        // new tileset: keep each image's shape in the blockset (rows of 8)
       public bool FillPlacement;      // add mode: fill the first free blocks instead of keeping rectangles
+      public bool PerTile;            // old method: every 8x8 tile packed on its own (palettes shared across images)
       public StudioExisting Existing; // required in add mode
       public StudioLimits Limits = StudioLimits.FRLG;
 
       public bool AddActive => AddMode && Existing != null && Existing.HasSecondary;
+      /// <summary> Add mode with graphics for the primary too (its free tiles, blocks and colours, shared by every map using it). </summary>
+      public bool AddPrimary => AddActive && Images.Any(i => i.Target == G.P);
 
       public StudioInput With(IEnumerable<Decision> decisions) => new() {
          Images = Images, Decisions = decisions.ToList(), AddMode = AddMode, ShapeLayout = ShapeLayout,
-         FillPlacement = FillPlacement, Existing = Existing, Limits = Limits,
+         FillPlacement = FillPlacement, PerTile = PerTile, Existing = Existing, Limits = Limits,
       };
+
+      /// <summary> Same input with one image's palette part pinned to a slot (for trial runs). </summary>
+      public StudioInput WithPin(int imageId, int part, int slot) {
+         var copy = With(Decisions);
+         copy.Images = Images.Select(i => {
+            if (i.Id != imageId) return i;
+            var s = i.Snapshot(); s.PartSlot[part] = slot; return s;
+         }).ToList();
+         return copy;
+      }
+
+      public HashSet<int> OverwrittenSlots => new(Decisions.Where(d => d.Kind == DecisionKind.Overwrite).Select(d => d.Slot));
 
       public StudioInput Snapshot() => new() {
          Images = Images.Select(i => i.Snapshot()).ToList(), Decisions = Decisions.ToList(), AddMode = AddMode,
-         ShapeLayout = ShapeLayout, FillPlacement = FillPlacement, Existing = Existing, Limits = Limits,
+         ShapeLayout = ShapeLayout, FillPlacement = FillPlacement, PerTile = PerTile, Existing = Existing, Limits = Limits,
       };
    }
 }

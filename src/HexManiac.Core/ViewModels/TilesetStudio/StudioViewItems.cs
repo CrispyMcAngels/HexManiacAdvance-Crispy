@@ -66,6 +66,10 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
       public List<string> TransOptions { get; } = new() { "Trasp.: alpha", "Trasp.: colore", "Nessuna", "Scegli colore…" };
       public string TransColor { get; init; }
       public List<ChipVM> Chips { get; init; } = new();
+      public string PalNote { get; init; }
+      public string PalNoteKind { get; init; } = "";
+      public List<PartVM> Parts { get; init; } = new();
+      public bool HasParts => Parts.Count > 0;
       public ICommand Select { get; init; }
       public ICommand SetPrimary { get; init; }
       public ICommand SetSecondary { get; init; }
@@ -77,6 +81,22 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
          set { if (transIndex == value) return; transIndex = value; TransChanged?.Invoke(value); }
       }
       public void InitTransIndex(int value) => transIndex = value;
+   }
+
+   /// <summary> One palette's worth of an image, and the slot it goes to. </summary>
+   public class PartVM {
+      public string Label { get; init; }
+      public string Dot { get; init; }
+      public string Kind { get; init; } = "";
+      public string Note { get; init; }
+      public List<NamedOption> Options { get; init; } = new();
+      public Action<int> Changed { get; init; }
+      private NamedOption selected;
+      public NamedOption Selected {
+         get => selected;
+         set { if (value == null || value == selected) return; selected = value; Changed?.Invoke(value.Id); }
+      }
+      public void InitSelected(NamedOption option) => selected = option;
    }
 
    public class DecisionVM {
@@ -109,8 +129,21 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
 
    public class SwatchVM {
       public string Hex { get; init; }
-      public string Kind { get; init; } = ""; // "", "tr", "free", "new", "unused"
+      public string Kind { get; init; } = ""; // "", "tr", "free", "new", "unused", "replaced"
       public string Tip { get; init; }
+   }
+
+   /// <summary> Pixel editor: a colour to paint with. </summary>
+   public class ColorChipVM {
+      public string Hex { get; init; }
+      public string Tip { get; init; }
+      public bool Selected { get; init; }
+      public ICommand Pick { get; init; }
+   }
+
+   public class SwatchGroupVM {
+      public string Title { get; init; }
+      public List<ColorChipVM> Chips { get; init; } = new();
    }
 
    public class PaletteRowVM {
@@ -120,7 +153,13 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
       public bool InUse { get; init; }
       public List<SwatchVM> Swatches { get; init; } = new();
       public string Info { get; init; }
+      public string InfoKind { get; init; } = "";
       public string HighlightKey { get; init; }
+      public string ActionLabel { get; init; }
+      public string ActionTip { get; init; }
+      public ICommand Action { get; init; }
+      public bool HasAction => Action != null;
+      public bool Overwritten { get; init; }
    }
 
    public class PaletteSectionVM {
@@ -154,6 +193,10 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
       public string Cost { get; init; }
       public int CostLevel { get; init; } = -1;
       public ICommand Choose { get; init; }
+      public StudioBitmap Preview { get; init; }
+      public StudioBitmap PreviewB { get; init; }
+      public string PreviewCaption { get; init; }
+      public bool HasPreview => Preview != null;
    }
 
    public class SuggestionVM {

@@ -122,6 +122,32 @@ namespace HavenSoft.HexManiac.WPF.Controls {
 
       private void ViewerLostCapture(object sender, MouseEventArgs e) => ViewModel?.ViewerMouseUp();
 
+      private void ViewerRightDown(object sender, MouseButtonEventArgs e) {
+         var vm = ViewModel; if (vm == null) return;
+         var p = ViewerCanvas.ToBitmap(e.GetPosition(ViewerCanvas));
+         vm.ViewerRightDown(p.X, p.Y);
+         e.Handled = true;
+      }
+
+      private void SaveImageClick(object sender, RoutedEventArgs e) {
+         var img = ViewModel?.EditImageForSave();
+         if (img == null) return;
+         var (name, w, h, rgba) = img.Value;
+         var dialog = new SaveFileDialog { Title = "Crispy Tileset Studio: salva l'immagine modificata", Filter = "Immagine PNG|*.png", FileName = name + ".png" };
+         if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+         var bgra = (byte[])rgba.Clone();
+         for (int i = 0; i < bgra.Length; i += 4) (bgra[i], bgra[i + 2]) = (bgra[i + 2], bgra[i]);
+         var source = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, bgra, w * 4);
+         var encoder = new PngBitmapEncoder();
+         encoder.Frames.Add(BitmapFrame.Create(source));
+         try {
+            using var stream = File.Create(dialog.FileName);
+            encoder.Save(stream);
+         } catch (Exception ex) {
+            MessageBox.Show(Window.GetWindow(this), "Non riesco a salvare: " + ex.Message, "Crispy Tileset Studio", MessageBoxButton.OK, MessageBoxImage.Warning);
+         }
+      }
+
       private void ViewerMouseLeave(object sender, MouseEventArgs e) {
          ViewModel?.ViewerMouseLeave();
          HideTip();

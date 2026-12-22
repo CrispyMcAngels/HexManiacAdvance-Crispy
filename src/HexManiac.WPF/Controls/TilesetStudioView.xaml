@@ -71,8 +71,8 @@
                      <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
                      <TextBlock Text="{Binding MapName}" Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Secondary}"/>
                      <RadioButton Style="{StaticResource Seg}" Margin="24,0,2,0" IsChecked="{Binding AddMode}" IsEnabled="{Binding CanAddMode}"
-                                  ToolTip="Aggiunge la nuova grafica al tileset secondario della mappa, accanto a quella che c'è già.">
-                        <TextBlock Text="Aggiungi al secondario esistente"/>
+                                  ToolTip="Aggiunge la nuova grafica ai tileset della mappa, accanto a quella che c'è già: su ogni immagine scegli se va nel secondario o nei posti liberi del primario.">
+                        <TextBlock Text="Aggiungi ai tileset esistenti"/>
                      </RadioButton>
                      <RadioButton Style="{StaticResource Seg}" IsChecked="{Binding NewMode}"
                                   ToolTip="Crea un tileset nuovo (primario e/o secondario) solo con le immagini caricate.">
@@ -80,6 +80,7 @@
                      </RadioButton>
                   </StackPanel>
                   <TextBlock Text="{Binding ExistingInfo}" Style="{StaticResource Faint}" Margin="0,2,0,0"/>
+                  <TextBlock Text="{Binding TargetSummary}" Margin="0,2,0,0" FontSize="11" TextWrapping="Wrap" Foreground="#FFC49A"/>
                   <TextBlock Text="{Binding ApplyProblems}" Margin="0,2,0,0" FontSize="11" TextWrapping="Wrap">
                      <TextBlock.Style>
                         <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
@@ -177,8 +178,33 @@
                                           </DataTemplate>
                                        </ItemsControl.ItemTemplate>
                                     </ItemsControl>
+                                    <TextBlock Text="{Binding PalNote}" Margin="0,2,0,0" Visibility="{Binding PalNote, Converter={StaticResource NullToVisibility}}">
+                                       <TextBlock.Style>
+                                          <Style TargetType="TextBlock" BasedOn="{StaticResource KindText}">
+                                             <Style.Triggers>
+                                                <DataTrigger Binding="{Binding PalNoteKind}" Value="warn"><Setter Property="Foreground" Value="#E8B341"/></DataTrigger>
+                                                <DataTrigger Binding="{Binding PalNoteKind}" Value="faint"><Setter Property="Foreground" Value="{DynamicResource Secondary}"/></DataTrigger>
+                                             </Style.Triggers>
+                                          </Style>
+                                       </TextBlock.Style>
+                                    </TextBlock>
+                                    <ItemsControl ItemsSource="{Binding Parts}" Visibility="{Binding HasParts, Converter={StaticResource BoolToVisibility}}">
+                                       <ItemsControl.ItemTemplate>
+                                          <DataTemplate>
+                                             <StackPanel Margin="0,2,0,0">
+                                                <DockPanel>
+                                                   <Ellipse Width="9" Height="9" Margin="0,0,4,0" Fill="{Binding Dot}" VerticalAlignment="Center"/>
+                                                   <TextBlock Text="{Binding Label}" FontSize="11" Width="72" VerticalAlignment="Center"/>
+                                                   <ComboBox FontSize="11" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" ToolTip="In quale palette va questa parte dell'immagine"/>
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding Note}" Style="{StaticResource KindText}" Margin="13,1,0,0" Visibility="{Binding Note, Converter={StaticResource NullToVisibility}}"/>
+                                             </StackPanel>
+                                          </DataTemplate>
+                                       </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
                                     <StackPanel Orientation="Horizontal" Margin="0,2,0,0" Visibility="{Binding ShowTarget, Converter={StaticResource BoolToVisibility}}">
-                                       <TextBlock Text="Va nel:" FontSize="11" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                       <TextBlock Text="Va nel:" FontSize="11" VerticalAlignment="Center" Margin="0,0,4,0"
+                                                  ToolTip="Secondario: solo le mappe che usano questo secondario. Primario: condiviso da quasi tutte le mappe, la grafica va solo nei suoi posti liberi (tile, colori e blocchi che nessuna mappa usa)."/>
                                        <ToggleButton Padding="5,1" Margin="0,0,2,0" IsChecked="{Binding IsPrimary, Mode=OneWay}" Command="{Binding SetPrimary}"><TextBlock Text="Primario" FontSize="11"/></ToggleButton>
                                        <ToggleButton Padding="5,1" IsChecked="{Binding IsSecondary, Mode=OneWay}" Command="{Binding SetSecondary}"><TextBlock Text="Secondario" FontSize="11"/></ToggleButton>
                                     </StackPanel>
@@ -294,6 +320,7 @@
                            <RadioButton Style="{StaticResource Seg}" GroupName="StudioView" IsChecked="{Binding ViewMap}" ToolTip="Quale palette usa ogni tile 8×8"><TextBlock Text="Mappa palette"/></RadioButton>
                            <RadioButton Style="{StaticResource Seg}" GroupName="StudioView" IsChecked="{Binding ViewDiff}" ToolTip="I pixel cambiati rispetto all'originale"><TextBlock Text="Differenze"/></RadioButton>
                            <RadioButton Style="{StaticResource Seg}" GroupName="StudioView" IsChecked="{Binding ViewBlocks}" ToolTip="I blocchi 16×16: numero, sotto/sopra il giocatore, sfondo"><TextBlock Text="Blocchi"/></RadioButton>
+                           <RadioButton Style="{StaticResource Seg}" GroupName="StudioView" IsChecked="{Binding ViewEdit}" ToolTip="Ritocca i pixel dell'immagine: matita, gomma, contagocce, riempimento"><TextBlock Text="✎ Modifica"/></RadioButton>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,12,4">
                            <Button Content="−" Padding="7,1" Command="{Binding ZoomOutCommand}"/>
@@ -319,6 +346,59 @@
                         </CheckBox>
                         <TextBlock Text="{Binding BgHint}" Style="{StaticResource Faint}" VerticalAlignment="Center" Margin="0,0,0,4" Visibility="{Binding BgHint, Converter={StaticResource NullToVisibility}}"/>
                      </WrapPanel>
+                     <StackPanel Visibility="{Binding ShowEditTools, Converter={StaticResource BoolToVisibility}}">
+                        <WrapPanel>
+                           <StackPanel Orientation="Horizontal" Margin="0,0,12,4">
+                              <RadioButton Style="{StaticResource Seg}" GroupName="StudioTool" IsChecked="{Binding ToolPencil}" ToolTip="Matita: disegna col colore scelto"><TextBlock Text="✎ Matita" FontSize="11"/></RadioButton>
+                              <RadioButton Style="{StaticResource Seg}" GroupName="StudioTool" IsChecked="{Binding ToolEraser}" ToolTip="Gomma: rende i pixel trasparenti"><TextBlock Text="⌫ Gomma" FontSize="11"/></RadioButton>
+                              <RadioButton Style="{StaticResource Seg}" GroupName="StudioTool" IsChecked="{Binding ToolPicker}" ToolTip="Contagocce: prendi un colore dall'immagine (anche col clic destro)"><TextBlock Text="◉ Contagocce" FontSize="11"/></RadioButton>
+                              <RadioButton Style="{StaticResource Seg}" GroupName="StudioTool" IsChecked="{Binding ToolFill}" ToolTip="Riempi: colora l'area dello stesso colore"><TextBlock Text="▨ Riempi" FontSize="11"/></RadioButton>
+                           </StackPanel>
+                           <StackPanel Orientation="Horizontal" Margin="0,0,12,4">
+                              <TextBlock Text="Colore:" FontSize="11" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                              <Border Width="20" Height="20" BorderThickness="1" BorderBrush="{DynamicResource Secondary}" Background="{Binding EditColor}" ToolTip="Colore della matita"/>
+                              <TextBox Width="70" Margin="4,0,0,0" FontSize="11" VerticalContentAlignment="Center" Text="{Binding EditColorText, UpdateSourceTrigger=PropertyChanged}"
+                                       ToolTip="Colore in esadecimale (#RRGGBB): viene arrotondato a un colore GBA"/>
+                           </StackPanel>
+                           <StackPanel Orientation="Horizontal" Margin="0,0,12,4">
+                              <Button Style="{StaticResource Small}" Margin="0,0,2,0" Content="↶ Annulla" Command="{Binding EditUndoCommand}" IsEnabled="{Binding CanEditUndo}" ToolTip="Annulla l'ultimo tratto (Ctrl+Z)"/>
+                              <Button Style="{StaticResource Small}" Margin="0,0,8,0" Content="↷ Ripeti" Command="{Binding EditRedoCommand}" IsEnabled="{Binding CanEditRedo}" ToolTip="Ripeti il tratto annullato (Ctrl+Y)"/>
+                              <Button Style="{StaticResource Small}" Margin="0" Content="Salva PNG…" Click="SaveImageClick" ToolTip="Salva l'immagine modificata in un file PNG"/>
+                           </StackPanel>
+                           <TextBlock Text="{Binding EditInfo}" Style="{StaticResource Faint}" VerticalAlignment="Center" Margin="0,0,0,4"/>
+                        </WrapPanel>
+                        <ItemsControl ItemsSource="{Binding EditSwatches}" Margin="0,0,0,2">
+                           <ItemsControl.ItemTemplate>
+                              <DataTemplate>
+                                 <DockPanel Margin="0,0,0,2">
+                                    <TextBlock Text="{Binding Title}" FontSize="10.5" Foreground="{DynamicResource Secondary}" Width="120" VerticalAlignment="Top" Margin="0,1,4,0" TextTrimming="CharacterEllipsis"/>
+                                    <ItemsControl ItemsSource="{Binding Chips}">
+                                       <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                       <ItemsControl.ItemTemplate>
+                                          <DataTemplate>
+                                             <Border Width="15" Height="15" Margin="0,0,1,1" Background="{Binding Hex}" ToolTip="{Binding Tip}" Cursor="Hand">
+                                                <Border.InputBindings><MouseBinding Gesture="LeftClick" Command="{Binding Pick}"/></Border.InputBindings>
+                                                <Border.Style>
+                                                   <Style TargetType="Border">
+                                                      <Setter Property="BorderThickness" Value="1"/>
+                                                      <Setter Property="BorderBrush" Value="#30FFFFFF"/>
+                                                      <Style.Triggers>
+                                                         <DataTrigger Binding="{Binding Selected}" Value="True">
+                                                            <Setter Property="BorderThickness" Value="2"/>
+                                                            <Setter Property="BorderBrush" Value="White"/>
+                                                         </DataTrigger>
+                                                      </Style.Triggers>
+                                                   </Style>
+                                                </Border.Style>
+                                             </Border>
+                                          </DataTemplate>
+                                       </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                 </DockPanel>
+                              </DataTemplate>
+                           </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                     </StackPanel>
                   </StackPanel>
                </Border>
                <ItemsControl DockPanel.Dock="Bottom" ItemsSource="{Binding ViewerLegend}" Margin="8,2,8,6">
@@ -335,7 +415,8 @@
                <Grid>
                   <ScrollViewer x:Name="ViewerScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" SizeChanged="ViewerSizeChanged" Background="#FF1E1B26">
                      <local:StudioCanvas x:Name="ViewerCanvas" Bitmap="{Binding ViewerBitmap}" Margin="12" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                         MouseMove="ViewerMouseMove" MouseLeftButtonDown="ViewerMouseDown" MouseLeftButtonUp="ViewerMouseUp" MouseLeave="ViewerMouseLeave" LostMouseCapture="ViewerLostCapture"/>
+                                         MouseMove="ViewerMouseMove" MouseLeftButtonDown="ViewerMouseDown" MouseLeftButtonUp="ViewerMouseUp" MouseLeave="ViewerMouseLeave" LostMouseCapture="ViewerLostCapture"
+                                         MouseRightButtonDown="ViewerRightDown"/>
                   </ScrollViewer>
                   <TextBlock Text="{Binding EmptyHint}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="320" TextAlignment="Center"
                              Foreground="{DynamicResource Secondary}" IsHitTestVisible="False"
@@ -435,6 +516,13 @@
                                                       </DockPanel>
                                                       <TextBlock local:StudioMarkup.Text="{Binding Stats}" TextWrapping="Wrap" FontSize="11" Margin="0,3,0,0"/>
                                                       <Border Style="{StaticResource CostBadge}" Visibility="{Binding Cost, Converter={StaticResource NullToVisibility}}"><TextBlock Text="{Binding Cost}" FontSize="11"/></Border>
+                                                      <StackPanel Margin="0,3,0,0" Visibility="{Binding HasPreview, Converter={StaticResource BoolToVisibility}}">
+                                                         <WrapPanel>
+                                                            <local:StudioCanvas Bitmap="{Binding Preview}" Margin="0,0,6,4" VerticalAlignment="Top" HorizontalAlignment="Left"/>
+                                                            <local:StudioCanvas Bitmap="{Binding PreviewB}" Margin="0,0,0,4" VerticalAlignment="Top" HorizontalAlignment="Left"/>
+                                                         </WrapPanel>
+                                                         <TextBlock Text="{Binding PreviewCaption}" Style="{StaticResource Faint}"/>
+                                                      </StackPanel>
                                                    </StackPanel>
                                                 </Border>
                                              </DataTemplate>
@@ -471,7 +559,18 @@
 
                <TabItem Header="Palette">
                   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                     <ItemsControl ItemsSource="{Binding PaletteSections}" Margin="8">
+                     <StackPanel Margin="8">
+                     <Border Padding="6" Margin="0,0,0,8" CornerRadius="3" Background="{DynamicResource Backlight}">
+                        <StackPanel>
+                           <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                              <TextBlock Text="Dividi le palette:" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                              <RadioButton Style="{StaticResource Seg}" GroupName="StudioPalMode" IsChecked="{Binding PalPerImage}"><TextBlock Text="Per immagine" FontSize="11"/></RadioButton>
+                              <RadioButton Style="{StaticResource Seg}" GroupName="StudioPalMode" IsChecked="{Binding PalPerTile}"><TextBlock Text="Tile per tile" FontSize="11"/></RadioButton>
+                           </StackPanel>
+                           <TextBlock Text="{Binding PaletteHint}" Style="{StaticResource Faint}"/>
+                        </StackPanel>
+                     </Border>
+                     <ItemsControl ItemsSource="{Binding PaletteSections}">
                         <ItemsControl.ItemTemplate>
                            <DataTemplate>
                               <StackPanel Margin="0,0,0,10">
@@ -481,6 +580,19 @@
                                        <DataTemplate>
                                           <Border Padding="2" Margin="0,0,0,3" Background="Transparent" MouseEnter="PaletteRowEnter" MouseLeave="PaletteRowLeave">
                                              <StackPanel>
+                                                <DockPanel>
+                                                <Button DockPanel.Dock="Right" Margin="6,0,0,0" Command="{Binding Action}" ToolTip="{Binding ActionTip}" VerticalAlignment="Center"
+                                                        Visibility="{Binding HasAction, Converter={StaticResource BoolToVisibility}}">
+                                                   <Button.Style>
+                                                      <Style TargetType="Button" BasedOn="{StaticResource Small}">
+                                                         <Setter Property="Margin" Value="6,0,0,0"/>
+                                                         <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Overwritten}" Value="True"><Setter Property="BorderBrush" Value="#FF9A3C"/></DataTrigger>
+                                                         </Style.Triggers>
+                                                      </Style>
+                                                   </Button.Style>
+                                                   <TextBlock Text="{Binding ActionLabel}"/>
+                                                </Button>
                                                 <StackPanel Orientation="Horizontal">
                                                    <Ellipse Width="9" Height="9" Fill="{Binding Dot}" VerticalAlignment="Center" Margin="0,0,4,0"/>
                                                    <TextBlock Text="{Binding Label}" Width="34" FontSize="11" VerticalAlignment="Center"/>
@@ -509,6 +621,10 @@
                                                                         <DataTrigger Binding="{Binding Kind}" Value="unused">
                                                                            <Setter Property="Opacity" Value=".4"/>
                                                                         </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding Kind}" Value="replaced">
+                                                                           <Setter Property="BorderBrush" Value="#FFFF9A3C"/>
+                                                                           <Setter Property="BorderThickness" Value="2"/>
+                                                                        </DataTrigger>
                                                                      </Style.Triggers>
                                                                   </Style>
                                                                </Border.Style>
@@ -517,7 +633,17 @@
                                                       </ItemsControl.ItemTemplate>
                                                    </ItemsControl>
                                                 </StackPanel>
-                                                <TextBlock Text="{Binding Info}" Style="{StaticResource Faint}" Margin="47,1,0,0"/>
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding Info}" Margin="47,1,0,0" TextWrapping="Wrap" FontSize="11">
+                                                   <TextBlock.Style>
+                                                      <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                                         <Setter Property="Foreground" Value="{DynamicResource Secondary}"/>
+                                                         <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding InfoKind}" Value="warn"><Setter Property="Foreground" Value="#FF9A3C"/></DataTrigger>
+                                                         </Style.Triggers>
+                                                      </Style>
+                                                   </TextBlock.Style>
+                                                </TextBlock>
                                              </StackPanel>
                                           </Border>
                                        </DataTemplate>
@@ -527,6 +653,7 @@
                            </DataTemplate>
                         </ItemsControl.ItemTemplate>
                      </ItemsControl>
+                     </StackPanel>
                   </ScrollViewer>
                </TabItem>
 

@@ -1,4 +1,5 @@
 using HavenSoft.HexManiac.Core.Models.Map;
+using HavenSoft.HexManiac.Core.Models.Runs;
 using HavenSoft.HexManiac.Core.Models.Runs.Sprites;
 using HexManiac.Core.Models.Runs.Sprites;
 using System;
@@ -12,6 +13,30 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       public int[] Words;
       public bool Empty, Unknown;
       public uint Attr;
+      public Dictionary<int, int> PalIdx = new();   // palette slot -> bit mask of the colour indices the block draws with it
+      public Dictionary<int, int> VisIdx = new();   // same, only pixels you can see (bottom pixels under an opaque top pixel left out)
+
+      /// <summary> Colour indices a block shows on screen, per palette slot: a bottom-layer pixel covered by an opaque top-layer pixel never shows. </summary>
+      public static Dictionary<int, int> VisibleMasks(int[] words, Func<int, byte[]> tileOf) {
+         var result = new Dictionary<int, int>();
+         var top = new bool[256];
+         for (int pass = 0; pass < 2; pass++) {
+            for (int q = 0; q < 4; q++) {
+               var w = words[pass == 0 ? 4 + q : q];
+               var t = tileOf(w & 0x3FF);
+               if (t == null) continue;
+               int slot = w >> 12, hf = (w >> 10) & 1, vf = (w >> 11) & 1, ox = (q & 1) * 8, oy = (q >> 1) * 8;
+               for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) {
+                  var px = t[(vf == 1 ? 7 - y : y) * 8 + (hf == 1 ? 7 - x : x)];
+                  if (px == 0) continue;
+                  var pos = (oy + y) * 16 + ox + x;
+                  if (pass == 0) top[pos] = true; else if (top[pos]) continue;
+                  result[slot] = (result.TryGetValue(slot, out var m) ? m : 0) | (1 << px);
+               }
+            }
+         }
+         return result;
+      }
    }
 
    public class ExGroupInfo {
@@ -23,6 +48,8 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       public int MissingTiles;
       public HashSet<int> MissingPals = new();
       public List<int> UnusedTiles = new();                   // secondary only: tiles no block uses
+      public Dictionary<int, int[]> IdxUse = new();            // palette slot -> blocks drawing with each colour index
+      public Dictionary<int, int> SlotBlocks = new();          // palette slot -> blocks drawing with it
    }
 
    /// <summary> Raw data of one blockset (tileset, palettes, blocks, attributes) as found in the ROM. </summary>
@@ -38,6 +65,33 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       public bool Valid;
    }
 
+   /// <summary>
+   /// Who else uses this map's primary tileset: every layout pointing to the same primary blockset, and the secondaries paired with it.
+   /// A secondary's blocks can draw primary tiles with primary palettes, and every map can place primary blocks,
+   /// so a primary tile / colour / block is free only if none of them uses it.
+   /// </summary>
+   public class PrimaryShare {
+      public bool Valid;
+      public string Error;
+      public int Layouts;                                       // layouts using the primary
+      public int Secondaries;                                   // other secondaries paired with it (this map's one excluded)
+      public HashSet<int> Tiles = new();                        // primary tiles used by the other secondaries' blocks
+      public Dictionary<int, HashSet<int>> UsedIdx = new();     // primary palette slot -> colour indices the other secondaries draw with
+      public Dictionary<int, int[]> IdxUse = new();             // slot -> blocks of the other secondaries drawing with each index
+      public Dictionary<int, int> SlotBlocks = new();           // slot -> blocks of the other secondaries drawing with it
+      public HashSet<int> MapBlocks = new();                    // primary blocks placed on some map (or border)
+      public List<(int sec, Dictionary<int, int> palIdx)> Blocks = new();   // per block of the other secondaries: slot -> mask of the indices it shows (primary slots only)
+
+      /// <summary> Blocks of the other secondaries drawing with any of these colour indices, and in how many secondaries. </summary>
+      public (int blocks, int tilesets) BlocksUsing(int slot, IEnumerable<int> idx) {
+         var mask = 0; foreach (var i in idx) mask |= 1 << i;
+         if (mask == 0) return (0, 0);
+         int n = 0; var secs = new HashSet<int>();
+         foreach (var (sec, palIdx) in Blocks) if (palIdx.TryGetValue(slot, out var m) && (m & mask) != 0) { n++; secs.Add(sec); }
+         return (n, secs.Count);
+      }
+   }
+
    public class StudioExisting {
       public StudioLimits Limits;
       public BlocksetRaw[] Raw = new BlocksetRaw[2];
@@ -45,6 +99,21 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       public int[][] PalsP = new int[16][], PalsS = new int[16][];
       public ExGroupInfo[] Groups = { new(), new() };
       public ulong Fingerprint;
+      private Func<PrimaryShare> shareLoader;
+      private PrimaryShare share;
+      private readonly object shareLock = new();
+
+      /// <summary> How the primary is shared with the other maps (computed the first time it's needed). </summary>
+      public PrimaryShare Share {
+         get {
+            lock (shareLock) {
+               if (share != null) return share;
+               try { share = shareLoader?.Invoke() ?? new PrimaryShare { Error = "nessun dato" }; }
+               catch (Exception e) { share = new PrimaryShare { Error = e.Message }; }
+               return share;
+            }
+         }
+      }
 
       public bool HasSecondary => Raw[G.S]?.Valid == true;
       public byte[][] TilesOf(int g) => g == G.P ? TilesP : TilesS;
@@ -75,6 +144,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
          ex.PalsP = Colors(ex.Raw[G.P].Pal);
          ex.PalsS = Colors(ex.Raw[G.S].Pal);
          ex.Analyze();
+         ex.shareLoader = () => ReadShare(model, ex, lim);
          ulong h = 0xCBF29CE484222325;
          foreach (var raw in ex.Raw) {
             foreach (var v in new[] { raw.StructAddress, raw.TilesetAddress, raw.PalAddress, raw.BlocksAddress, raw.AttrAddress, raw.BlockCount }) h = (h ^ (uint)v) * 0x100000001B3;
@@ -131,6 +201,128 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
          return raw;
       }
 
+      // every layout of the layout table (plus the ones map headers point to), with its primary / secondary blockset
+      private static IEnumerable<ModelArrayElement> AllLayouts(IDataModel model) {
+         var seen = new HashSet<int>();
+         var list = new List<ModelArrayElement>();
+         void Take(ModelArrayElement layout) { if (layout != null && seen.Add(layout.Start)) list.Add(layout); }
+         if (model.GetTable(HardcodeTablesModel.MapLayoutTable) is ITableRun lt) {
+            foreach (var entry in new ModelTable(model, lt.Start, null, lt)) {
+               try { Take(entry.GetSubTable("layout")?[0]); } catch { }
+            }
+         }
+         if (model.GetTable(HardcodeTablesModel.MapBankTable) is ITableRun bt) {
+            foreach (var bank in new ModelTable(model, bt.Start, null, bt)) {
+               try {
+                  var maps = bank.GetSubTable("maps");
+                  if (maps == null) continue;
+                  foreach (var m in maps) { try { Take(m.GetSubTable("map")?[0]?.GetSubTable("layout")?[0]); } catch { } }
+               } catch { }
+            }
+         }
+         return list;
+      }
+
+      private static PrimaryShare ReadShare(IDataModel model, StudioExisting ex, StudioLimits lim) {
+         var sh = new PrimaryShare();
+         var pStruct = ex.Raw[G.P].StructAddress;
+         var mySec = ex.Raw[G.S].StructAddress;
+         if (!ex.Raw[G.P].Valid) { sh.Error = "primario non leggibile"; return sh; }
+         var secs = new Dictionary<int, (ModelArrayElement layout, int maxUsed)>();
+         foreach (var layout in AllLayouts(model)) {
+            int p, s2;
+            try { p = layout.GetAddress(Format.PrimaryBlockset); s2 = layout.GetAddress(Format.SecondaryBlockset); } catch { continue; }
+            if (p != pStruct) continue;
+            sh.Layouts++;
+            int width = 0, height = 0, mapStart = -1;
+            try { width = layout.GetValue("width"); height = layout.GetValue("height"); mapStart = layout.GetAddress(Format.BlockMap); } catch { }
+            int maxS = -1;
+            if (mapStart >= 0 && width > 0 && height > 0 && mapStart + width * height * 2 <= model.Count) {
+               for (int i = 0; i < width * height; i++) {
+                  var b = model.ReadMultiByteValue(mapStart + i * 2, 2) & 0x3FF;
+                  if (b < lim.PrimaryBlocks) sh.MapBlocks.Add(b); else maxS = Math.Max(maxS, b - lim.PrimaryBlocks);
+               }
+            }
+            try {   // border blocks (FRLG: any size, RSE: 2x2)
+               var border = layout.GetAddress(Format.BorderBlock);
+               int bw = 2, bh = 2;
+               try { if (lim.AttrBytes == 4) { bw = layout.GetValue(Format.BorderWidth); bh = layout.GetValue(Format.BorderHeight); } } catch { }
+               if (border >= 0 && bw > 0 && bh > 0 && bw * bh <= 1024 && border + bw * bh * 2 <= model.Count)
+                  for (int i = 0; i < bw * bh; i++) { var b = model.ReadMultiByteValue(border + i * 2, 2) & 0x3FF; if (b < lim.PrimaryBlocks) sh.MapBlocks.Add(b); else maxS = Math.Max(maxS, b - lim.PrimaryBlocks); }
+            } catch { }
+            if (s2 < 0 || s2 >= model.Count || s2 == mySec) continue;
+            secs[s2] = secs.TryGetValue(s2, out var known) ? (known.layout, Math.Max(known.maxUsed, maxS)) : (layout, maxS);
+         }
+         foreach (var (addr, (layout, maxUsed)) in secs) {
+            BlocksetRaw raw;
+            try { raw = ReadBlockset(model, layout, Format.SecondaryBlockset, lim, G.S, maxUsed); } catch { continue; }
+            if (!raw.Valid) continue;
+            sh.Secondaries++;
+            var tiles = Unpack(raw.Tiles);
+            for (int i = 0; i < raw.BlockCount; i++) {
+               var palIdx = new Dictionary<int, int>();
+               for (int j = 0; j < 8; j++) {
+                  var w = raw.Blocks[i * 16 + j * 2] | (raw.Blocks[i * 16 + j * 2 + 1] << 8);
+                  int tn = w & 0x3FF, slot = w >> 12;
+                  byte[] t;
+                  if (tn < lim.PrimaryTiles) { sh.Tiles.Add(tn); t = tn < ex.TilesP.Length ? ex.TilesP[tn] : null; }
+                  else t = tn - lim.PrimaryTiles < tiles.Length ? tiles[tn - lim.PrimaryTiles] : null;
+                  if (t == null || slot >= lim.PrimaryPals) continue;
+                  foreach (var px in t) if (px != 0) palIdx[slot] = (palIdx.TryGetValue(slot, out var mk) ? mk : 0) | (1 << px);
+               }
+               if (palIdx.Count == 0) continue;
+               var words = new int[8];
+               for (int j = 0; j < 8; j++) words[j] = raw.Blocks[i * 16 + j * 2] | (raw.Blocks[i * 16 + j * 2 + 1] << 8);
+               var vis = ExBlock.VisibleMasks(words, tn => tn < lim.PrimaryTiles ? (tn < ex.TilesP.Length ? ex.TilesP[tn] : null) : (tn - lim.PrimaryTiles < tiles.Length ? tiles[tn - lim.PrimaryTiles] : null));
+               foreach (var k in vis.Keys.Where(k => k >= lim.PrimaryPals).ToList()) vis.Remove(k);
+               sh.Blocks.Add((addr, vis));
+               foreach (var (slot, mask) in palIdx) {
+                  if (!sh.UsedIdx.TryGetValue(slot, out var set)) sh.UsedIdx[slot] = set = new HashSet<int>();
+                  for (int k = 1; k < 16; k++) if ((mask & (1 << k)) != 0) set.Add(k);
+                  sh.SlotBlocks[slot] = (sh.SlotBlocks.TryGetValue(slot, out var nb) ? nb : 0) + 1;
+               }
+               foreach (var (slot, mask) in vis) {
+                  if (!sh.IdxUse.TryGetValue(slot, out var cnt)) sh.IdxUse[slot] = cnt = new int[16];
+                  for (int k = 1; k < 16; k++) if ((mask & (1 << k)) != 0) cnt[k]++;
+               }
+            }
+         }
+         sh.Valid = sh.Layouts > 0;
+         if (!sh.Valid) sh.Error = "nessun layout usa questo primario";
+         return sh;
+      }
+
+      /// <summary> Colour indices of a primary palette used by any block of any map sharing the primary. </summary>
+      public HashSet<int> PrimaryUsedIdx(int slot) {
+         var set = new HashSet<int>();
+         foreach (var gi in Groups) if (gi.UsedIdx.TryGetValue(slot, out var u)) set.UnionWith(u);
+         if (Share.UsedIdx.TryGetValue(slot, out var o)) set.UnionWith(o);
+         return set;
+      }
+      public int[] PrimaryIdxUse(int slot) {
+         var r = IdxUse(slot);
+         if (Share.IdxUse.TryGetValue(slot, out var o)) for (int k = 0; k < 16; k++) r[k] += o[k];
+         return r;
+      }
+      public int PrimarySlotBlocks(int slot) => SlotBlocks(slot) + (Share.SlotBlocks.TryGetValue(slot, out var n) ? n : 0);
+
+      /// <summary> Primary tiles no block of any map sharing the primary uses (tile 0 always stays). </summary>
+      public List<int> UnusedPrimaryTiles() {
+         var result = new List<int>();
+         if (!Share.Valid) return result;
+         for (int k = 1; k < TilesP.Length; k++)
+            if (!Groups[G.P].TileUse.ContainsKey(k) && !Groups[G.S].TileUse.ContainsKey(k) && !Share.Tiles.Contains(k)) result.Add(k);
+         return result;
+      }
+
+      /// <summary> A primary block is free if it draws nothing and no map places it. </summary>
+      public bool PrimaryBlockFree(int b) {
+         var bl = Groups[G.P].Blocks;
+         if (b == 0) return false;
+         if (b < bl.Count && !bl[b].Empty) return false;
+         return !Share.MapBlocks.Contains(b);
+      }
+
       public static byte[][] Unpack(byte[] src) {
          var n = src.Length / 32;
          var result = new byte[n][];
@@ -167,6 +359,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
                var words = new int[8];
                for (int j = 0; j < 8; j++) words[j] = raw.Blocks[i * 16 + j * 2] | (raw.Blocks[i * 16 + j * 2 + 1] << 8);
                bool empty = true, unknown = false;
+               var palIdx = new Dictionary<int, int>();
                foreach (var w in words) {
                   int tn = w & 0x3FF, slot = w >> 12;
                   var t = Tile(tn);
@@ -176,12 +369,18 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
                   empty = false;
                   if (Pal(slot) == null) gi.MissingPals.Add(slot);
                   if (!gi.UsedIdx.TryGetValue(slot, out var set)) gi.UsedIdx[slot] = set = new HashSet<int>();
-                  foreach (var p in t) if (p != 0) set.Add(p);
+                  foreach (var p in t) if (p != 0) { set.Add(p); palIdx[slot] = (palIdx.TryGetValue(slot, out var mk) ? mk : 0) | (1 << p); }
                   if (!gi.TileHome.ContainsKey(tn)) gi.TileHome[tn] = slot;
                }
                uint attr = 0;
                for (int b = 0; b < Limits.AttrBytes; b++) attr |= (uint)raw.Attrs[i * Limits.AttrBytes + b] << (8 * b);
-               gi.Blocks.Add(new ExBlock { Words = words, Empty = empty && !unknown, Unknown = unknown, Attr = attr });
+               var vis = ExBlock.VisibleMasks(words, Tile);
+               gi.Blocks.Add(new ExBlock { Words = words, Empty = empty && !unknown, Unknown = unknown, Attr = attr, PalIdx = palIdx, VisIdx = vis });
+               foreach (var slot in palIdx.Keys) gi.SlotBlocks[slot] = (gi.SlotBlocks.TryGetValue(slot, out var nb) ? nb : 0) + 1;
+               foreach (var (slot, mask) in vis) {   // what changes on screen when a colour changes
+                  if (!gi.IdxUse.TryGetValue(slot, out var cnt)) gi.IdxUse[slot] = cnt = new int[16];
+                  for (int k = 1; k < 16; k++) if ((mask & (1 << k)) != 0) cnt[k]++;
+               }
             }
          }
          // tiles of the secondary that no block uses (primary blocks that point into the secondary count too)
@@ -192,6 +391,26 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
                if (!gs.TileUse.ContainsKey(n) && !Groups[G.P].TileUse.ContainsKey(n)) gs.UnusedTiles.Add(k);
             }
          }
+      }
+
+      /// <summary> Blocks of both groups using each colour index of a palette slot. </summary>
+      public int[] IdxUse(int slot) {
+         var result = new int[16];
+         foreach (var gi in Groups) if (gi.IdxUse.TryGetValue(slot, out var c)) for (int k = 0; k < 16; k++) result[k] += c[k];
+         return result;
+      }
+      public int SlotBlocks(int slot) => Groups.Sum(gi => gi.SlotBlocks.TryGetValue(slot, out var n) ? n : 0);
+
+      /// <summary> Existing blocks (group, index) that show any of these colour indices of a palette slot (their look changes if the colours change). </summary>
+      public List<(int g, int b)> BlocksUsing(int slot, IEnumerable<int> idx) {
+         var mask = 0; foreach (var i in idx) mask |= 1 << i;
+         var result = new List<(int, int)>();
+         if (mask == 0) return result;
+         foreach (var g in G.Both) {
+            var bl = Groups[g].Blocks;
+            for (int b = 0; b < bl.Count; b++) if (bl[b].VisIdx.TryGetValue(slot, out var m) && (m & mask) != 0) result.Add((g, b));
+         }
+         return result;
       }
 
       public string LayerName(uint attr) {

@@ -61,7 +61,57 @@
                </Button.Style>
             </Button>
          </Grid>
+         <Button DockPanel.Dock="Top" Margin="6,0,6,4" Padding="4,2" DataContext="{Binding PrimaryMap}" Command="{res:MethodCommand OpenTilesetStudio}"
+                 ToolTip="Crispy Tileset Studio: trasforma immagini PNG in tile, palette e blocchi per i tileset di questa mappa.">
+            <StackPanel Orientation="Horizontal">
+               <Path Data="{res:Icon Pencil}" Stretch="Uniform" Fill="{DynamicResource Accent}" Height="12" Margin="0,0,5,0" />
+               <TextBlock Text="Crispy Tileset Studio" FontSize="11" />
+            </StackPanel>
+         </Button>
+         <!-- Crispy: movement permissions layer (like AdvanceMap) -->
+         <ToggleButton DockPanel.Dock="Top" Margin="6,0,6,4" Padding="4,2" IsChecked="{Binding MovementMode}"
+                 ToolTip="Mostra su ogni cella della mappa il suo permesso di movimento (come in AdvanceMap) e ti fa dipingere i permessi cella per cella, senza toccare i blocchi. Clicca di nuovo per tornare ai blocchi.">
+            <StackPanel Orientation="Horizontal">
+               <Border Width="12" Height="12" Background="#30D030" BorderBrush="{DynamicResource Primary}" BorderThickness="1" Margin="0,0,5,0">
+                  <TextBlock Text="0C" FontSize="6" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+               </Border>
+               <TextBlock Text="Permessi di movimento" FontSize="11" />
+            </StackPanel>
+         </ToggleButton>
+         <DockPanel DockPanel.Dock="Top" Width="{Binding Blocks.ScaledWidth}" Margin="0,0,0,2" Visibility="{Binding MovementMode, Converter={StaticResource BoolToVisibility}}">
+            <Grid DockPanel.Dock="Top" Margin="6,2">
+               <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition />
+               </Grid.ColumnDefinitions>
+               <Border Width="46" Height="32" Background="{Binding MovementValueColor}" BorderBrush="{DynamicResource Primary}" BorderThickness="1" VerticalAlignment="Top">
+                  <TextBlock Text="{Binding MovementValueText}" FontSize="16" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center">
+                     <TextBlock.Effect>
+                        <DropShadowEffect ShadowDepth="0" BlurRadius="4" Color="Black" Opacity="1" />
+                     </TextBlock.Effect>
+                  </TextBlock>
+               </Border>
+               <TextBlock Grid.Column="1" Margin="6,0,0,0" Text="{Binding MovementInfo}" TextWrapping="Wrap" FontSize="11" />
+            </Grid>
+            <TextBlock DockPanel.Dock="Top" Margin="6,4,6,2" FontSize="10" Foreground="{DynamicResource Secondary}" TextWrapping="Wrap"
+               Text="Clic o trascina: dipingi · Ctrl+trascina: rettangolo · Doppio clic: riempi l'area collegata con lo stesso valore · Clic destro: prendi il valore di una cella. I blocchi non cambiano." />
+            <UniformGrid DockPanel.Dock="Top" Columns="4" Margin="6,4,6,0">
+               <TextBlock Text="passabile" FontSize="10" HorizontalAlignment="Center" />
+               <TextBlock Text="bloccato" FontSize="10" HorizontalAlignment="Center" />
+               <TextBlock Text="coll. 2" FontSize="10" HorizontalAlignment="Center" Foreground="{DynamicResource Secondary}" ToolTip="Collisione 2: si comporta come bloccato. Raro." />
+               <TextBlock Text="coll. 3" FontSize="10" HorizontalAlignment="Center" Foreground="{DynamicResource Secondary}" ToolTip="Collisione 3: si comporta come bloccato. Raro." />
+            </UniformGrid>
+         </DockPanel>
          <Grid Width="{Binding Blocks.ScaledWidth}" MinHeight="100" DockPanel.Dock="Top">
+            <Grid.Style>
+               <Style TargetType="Grid">
+                  <Style.Triggers>
+                     <DataTrigger Binding="{Binding MovementMode}" Value="True">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                     </DataTrigger>
+                  </Style.Triggers>
+               </Style>
+            </Grid.Style>
             <Grid.RowDefinitions>
                <RowDefinition Height="Auto" MinHeight="112"/>
                <RowDefinition Height="75"/>
@@ -196,7 +246,17 @@
                <Run Text="without selecting a block." FontStyle="Italic" />
             </TextBlock>
          </Grid>
+         <Grid>
          <ScrollViewer Name="BlockViewer" Margin="0,0,-1,0">
+            <ScrollViewer.Style>
+               <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
+                  <Style.Triggers>
+                     <DataTrigger Binding="{Binding MovementMode}" Value="True">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                     </DataTrigger>
+                  </Style.Triggers>
+               </Style>
+            </ScrollViewer.Style>
             <Canvas Width="{Binding Blocks.ScaledWidth}" Height="{Binding Blocks.ScaledHeight}">
                <local:PixelImage DataContext="{Binding Blocks}" MouseDown="BlocksDown" MouseMove="BlocksMove" MouseUp="BlocksUp" />
                <ContentControl IsHitTestVisible="False" Canvas.Left="{Binding HighlightBlockX}" Canvas.Top="{Binding HighlightBlockY}" Margin="-1,-1,0,0">
@@ -233,6 +293,47 @@
                </ContentControl>
             </Canvas>
          </ScrollViewer>
+         <!-- Crispy: the 64 movement values, 4 columns (collision 0-3) x 16 rows (elevation 0-15) -->
+         <ScrollViewer Margin="0,0,-1,0" VerticalScrollBarVisibility="Auto" Visibility="{Binding MovementMode, Converter={StaticResource BoolToVisibility}}">
+            <ItemsControl ItemsSource="{Binding MovementChips}" Margin="6,2,6,6">
+               <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                     <UniformGrid Columns="4" />
+                  </ItemsPanelTemplate>
+               </ItemsControl.ItemsPanel>
+               <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                     <Button Command="{Binding Select}" Margin="1" Padding="0" Height="24" ToolTip="{Binding Tooltip}" Cursor="Hand">
+                        <Button.Template>
+                           <ControlTemplate TargetType="Button">
+                              <Border Name="Chip" Background="{Binding Color}" BorderBrush="#40000000" BorderThickness="1">
+                                 <TextBlock Text="{Binding Text}" FontSize="12" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock.Effect>
+                                       <DropShadowEffect ShadowDepth="0" BlurRadius="3" Color="Black" Opacity="1" />
+                                    </TextBlock.Effect>
+                                 </TextBlock>
+                              </Border>
+                              <ControlTemplate.Triggers>
+                                 <DataTrigger Binding="{Binding Rare}" Value="True">
+                                    <Setter TargetName="Chip" Property="Opacity" Value=".5" />
+                                 </DataTrigger>
+                                 <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource Secondary}" />
+                                 </Trigger>
+                                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                    <Setter TargetName="Chip" Property="BorderBrush" Value="White" />
+                                    <Setter TargetName="Chip" Property="BorderThickness" Value="3" />
+                                    <Setter TargetName="Chip" Property="Opacity" Value="1" />
+                                 </DataTrigger>
+                              </ControlTemplate.Triggers>
+                           </ControlTemplate>
+                        </Button.Template>
+                     </Button>
+                  </DataTemplate>
+               </ItemsControl.ItemTemplate>
+            </ItemsControl>
+         </ScrollViewer>
+         </Grid>
       </DockPanel>
 
       <!-- Events Panel -->
@@ -1529,6 +1630,13 @@
                   </StackPanel>
                </local:AngleButton>
             </StackPanel>
+            <Button DockPanel.Dock="Top" HorizontalAlignment="Center" Margin="0,0,0,6" Padding="12,3" DataContext="{Binding PrimaryMap}" Command="{res:MethodCommand OpenTilesetStudio}"
+                    ToolTip="Crispy Tileset Studio: trasforma immagini PNG in tile, palette e blocchi per i tileset di questa mappa.">
+               <StackPanel Orientation="Horizontal">
+                  <Path Data="{res:Icon Pencil}" Stretch="Uniform" Fill="{DynamicResource Accent}" Height="12" Margin="0,0,5,0" />
+                  <TextBlock Text="Crispy Tileset Studio" FontSize="11" />
+               </StackPanel>
+            </Button>
             <StackPanel DockPanel.Dock="Top" HorizontalAlignment="Center" Orientation="Horizontal" Margin="0,0,0,4" DataContext="{Binding PrimaryMap.BlockEditor}">
                <TextBlock Text="Selected Tile:" VerticalAlignment="Center" Margin="5,0" Width="100" TextAlignment="Right" />
                <Border Padding="2" BorderBrush="{DynamicResource Secondary}" BorderThickness="1" Margin="0,0,30,0" VerticalAlignment="Center" HorizontalAlignment="Left">

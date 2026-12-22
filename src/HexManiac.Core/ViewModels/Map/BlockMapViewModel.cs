@@ -257,6 +257,66 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
          }
       }
 
+      // Crispy: movement permissions layer (every cell tinted by its movement value, with the value written on it)
+      private bool showMovement;
+      public bool ShowMovement { get => showMovement; set => Set(ref showMovement, value, old => ClearPixelCache()); }
+
+      /// <summary> Movement value (0-0x3F) of a map cell, or -1 outside the map. </summary>
+      public int GetMovement(int xx, int yy) {
+         var layout = GetLayout();
+         if (layout == null) return -1;
+         var (width, height) = (layout.GetValue("width"), layout.GetValue("height"));
+         if (xx < 0 || yy < 0 || xx >= width || yy >= height) return -1;
+         return model.ReadMultiByteValue(layout.GetAddress("blockmap") + (yy * width + xx) * 2, 2) >> 10;
+      }
+
+      /// <summary> How many cells of the map use each movement value. </summary>
+      public int[] CountMovement() {
+         var counts = new int[MovementPermissions.Count];
+         var layout = GetLayout();
+         if (layout == null) return counts;
+         var (width, height) = (layout.GetValue("width"), layout.GetValue("height"));
+         var start = layout.GetAddress("blockmap");
+         if (start < 0 || start + width * height * 2 > model.Count) return counts;
+         for (int i = 0; i < width * height; i++) counts[model.ReadMultiByteValue(start + i * 2, 2) >> 10]++;
+         return counts;
+      }
+
+      public void ForgetLastDraw() => (lastDrawX, lastDrawY) = (-1, -1);
+
+      /// <summary>
+      /// Flood fill: every cell connected to (xx,yy) with the same movement value gets the new value; blocks stay. Returns the cells changed.
+      /// startBefore: the value the start cell had before (the first click of a double-click already painted it).
+      /// </summary>
+      public int PaintMovement(ModelDelta token, int value, int xx, int yy, int startBefore = -1) {
+         var layout = GetLayout();
+         if (layout == null || value < 0 || value >= MovementPermissions.Count) return 0;
+         var (width, height) = (layout.GetValue("width"), layout.GetValue("height"));
+         if (xx < 0 || yy < 0 || xx >= width || yy >= height) return 0;
+         var start = layout.GetAddress("blockmap");
+         int Read(int x, int y) => model.ReadMultiByteValue(start + (y * width + x) * 2, 2);
+         var before = startBefore >= 0 ? startBefore : Read(xx, yy) >> 10;
+         if (before == value) return 0;
+         int changed = 0;
+         var stack = new Stack<(int x, int y)>();
+         lock (pixelWriteLock) {
+            var first = Read(xx, yy);
+            if (first >> 10 != value) { model.WriteMultiByteValue(start + (yy * width + xx) * 2, 2, token, (first & 0x3FF) | (value << 10)); changed++; }
+            stack.Push((xx - 1, yy)); stack.Push((xx + 1, yy)); stack.Push((xx, yy - 1)); stack.Push((xx, yy + 1));
+            while (stack.Count > 0) {
+               var (x, y) = stack.Pop();
+               if (x < 0 || y < 0 || x >= width || y >= height) continue;
+               var data = Read(x, y);
+               if (data >> 10 != before) continue;
+               model.WriteMultiByteValue(start + (y * width + x) * 2, 2, token, (data & 0x3FF) | (value << 10));
+               changed++;
+               stack.Push((x - 1, y)); stack.Push((x + 1, y)); stack.Push((x, y - 1)); stack.Push((x, y + 1));
+            }
+         }
+         if (changed > 0) ClearPixelCache();
+         return changed;
+      }
+
       #endregion
 
       #region Cache
@@ -966,7 +1026,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
          var high = data >> 10;
          var low = data & 0x3FF;
          if (blockIndex >= 0 && blockIndex < blockRenders.Count) low = blockIndex;
-         if (collisionIndex >= 0 && collisionIndex < 0x3F) high = collisionIndex;
+         if (collisionIndex >= 0 && collisionIndex <= 0x3F) high = collisionIndex;
          lastDrawVal = model.ReadMultiByteValue(modelAddress, 2);
          (lastDrawX, lastDrawY) = (xx, yy);
          model.WriteMultiByteValue(modelAddress, 2, token, (high << 10) | low);
@@ -976,8 +1036,14 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
          bool updateHighlight = collisionIndex == collisionHighlight && collisionHighlight != -1;
          (xx, yy) = ((xx + border.West) * 16, (yy + border.North) * 16);
          if (updateBlock) canvas.Draw(blockRenders[blockIndex], xx, yy);
-         if (updateHighlight && xx < pixelWidth && yy < pixelHeight) HighlightCollision(PixelData, xx, yy);
-         if (updateBlock || updateHighlight) NotifyPropertyChanged(nameof(PixelData));
+         if (showMovement) {   // Crispy: redraw the cell with its new movement value
+            if (low < blockRenders.Count) canvas.Draw(blockRenders[low], xx, yy);
+            MovementPermissions.DrawOverlay(canvas.PixelData, pixelWidth, xx, yy, high);
+            NotifyPropertyChanged(nameof(PixelData));
+         } else {
+            if (updateHighlight && xx < pixelWidth && yy < pixelHeight) HighlightCollision(PixelData, xx, yy);
+            if (updateBlock || updateHighlight) NotifyPropertyChanged(nameof(PixelData));
+         }
          tutorials.Complete(Tutorial.LeftClickMap_DrawBlock);
       }
 
@@ -1171,7 +1237,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
                   var address = start + ((yy + y) * width + xx + x) * 2;
                   var block = blockValues == null ? -1 : blockValues[xx % blockValues.GetLength(0), yy % blockValues.GetLength(1)];
                   if (block == -1 && collisionHighlight >= 0) {
-                     var existingBlock = (model.ReadMultiByteValue(address, 2) & 0x3F);
+                     var existingBlock = (model.ReadMultiByteValue(address, 2) & 0x3FF);   // Crispy: was & 0x3F, which broke blocks >= 64
                      block = (existingBlock | (collisionHighlight << 10));
                   }
                   if (block != -1 && model.ReadMultiByteValue(address, 2) != block) {
@@ -1864,6 +1930,21 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
          }
       }
 
+      /// <summary> Crispy Tileset Studio: PNG images -> tiles, palettes and blocks of this map's tilesets. </summary>
+      public void OpenTilesetStudio() {
+         var tab = new TilesetStudio.TilesetStudioViewModel(viewPort, fileSystem, this);
+         ViewPort.MapEditor.RaiseRequestTabChange(new TabChangeRequestedEventArgs(tab));
+      }
+
+      /// <summary> After Crispy Tileset Studio wrote (or undid) tileset data: redraw the maps and the "shared by" info. </summary>
+      public void RefreshAfterTilesetStudio() {
+         ClearCaches();
+         ViewPort.MapEditor.Refresh();
+         Header.Refresh();
+         layoutUseCache = null;
+         NotifyPropertiesChanged(nameof(BlockMapShareCount), nameof(BlockMapUses), nameof(BlockMapIsShared));
+      }
+
       public ObjectEventViewModel CreateObjectEvent(int graphics, int scriptAddress) {
          var token = tokenFactory();
          var map = GetMapModel();
@@ -2210,6 +2291,10 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
                lock (blockRenders) {
                   if (blockRenders.Count > data) canvas.Draw(blockRenders[data], x * 16, y * 16);
                }
+               if (showMovement) {
+                  MovementPermissions.DrawOverlay(canvas.PixelData, pixelWidth, x * 16, y * 16, collision);
+                  continue;
+               }
                if (showEvents != MapDisplayOptions.NoEvents) {
                   if (collision == collisionHighlight) HighlightCollision(canvas.PixelData, x * 16, y * 16);
                   if (collisionHighlight == -1 && selectedEvent is ObjectEventViewModel obj && obj.ShouldHighlight(x - border.West, y - border.North)) {
@@ -2229,8 +2314,8 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
             canvas.DrawBox((selectedEvent.X + border.West) * 16, (selectedEvent.Y + border.North) * 16, 16, gray);
          }
 
-         // now draw the events on top
-         if (showEvents != MapDisplayOptions.NoEvents) {
+         // now draw the events on top (not on the movement permissions layer)
+         if (showEvents != MapDisplayOptions.NoEvents && !showMovement) {
             if (eventRenders == null) RefreshMapEvents(layout);
             if (eventRenders != null) {
                foreach (var obj in eventRenders) {

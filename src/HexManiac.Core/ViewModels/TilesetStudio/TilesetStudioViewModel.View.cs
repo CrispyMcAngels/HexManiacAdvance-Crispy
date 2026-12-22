@@ -12,7 +12,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
       private static int A(int argb, double alpha) => ((int)Math.Round(alpha * 255) << 24) | (argb & 0xFFFFFF);
       private static int C(string hex, double alpha = 1) => A(Argb(hex), alpha);
       private static string FlipText(int f) => f == 0 ? "" : f == 1 ? " · flip H" : f == 2 ? " · flip V" : " · flip H+V";
-      private int Tgt(StudioImage img) => addMode ? G.S : img.Target;
+      private int Tgt(StudioImage img) => img.Target;
 
       private void InitViewCommands() {
          ZoomInCommand = new StudioCommand(() => { zoom = Math.Min(12, (zoom == 0 ? viewZoom : zoom) + 1); RenderViewer(); });
@@ -34,7 +34,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
       public ICommand ZoomOutCommand { get; private set; }
       public ICommand ZoomAutoCommand { get; private set; }
       public bool IsPicking => picking >= 0;
-      public bool IsPainting => view == "blocks";
+      public bool IsPainting => view == "blocks" || view == "edit";
 
       private string viewerTip;
       public string ViewerTip { get => viewerTip; private set { if (viewerTip == value) return; viewerTip = value; NotifyPropertyChanged(); } }
@@ -48,7 +48,9 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
          if (view == v) return;
          view = v;
          if (v != "orig") picking = -1;
+         stroking = false;
          RenderViewer();
+         undo.RaiseCanExecuteChanged(); redo.RaiseCanExecuteChanged();
       }
 
       public bool Grid { get => grid; set { if (grid == value) return; grid = value; NotifyPropertyChanged(); RenderViewer(); } }
@@ -104,7 +106,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
       }
 
       private int[] ViewData(ImgResult im, ref int changed) {
-         if (view == "orig") return StudioEngine.OrigToArgb(im.Img, im.W, im.H);
+         if (view == "orig" || view == "edit") return StudioEngine.OrigToArgb(im.Img, im.W, im.H);
          if (view == "blocks") return StudioEngine.RenderBlocksView(Input(), result, im);
          var r = StudioEngine.RenderResult(result, im);
          if (view != "diff") return r;
@@ -130,6 +132,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
          if (!has) {
             ViewerBitmap = null; ViewerTitle = "Anteprima"; layItems = new(); ZoomLabel = "";
             RenderBlockTools(null);
+            RenderEditTools();
             ViewerLegend = legend;
             NotifyViewer();
             return;
@@ -149,7 +152,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
             W = Math.Max(widest, Math.Min(sumW, (int)(maxW / z)));
             int y = 0;
             foreach (var g in G.Both) {
-               var list = result.Imgs.Where(i => (result.Add ? G.S : i.Img.Target) == g).ToList();
+               var list = result.Imgs.Where(i => i.Img.Target == g).ToList();
                if (list.Count == 0) continue;
                heads.Add((y, g)); y += lab;
                int x = 0, rowH = 0;
@@ -194,7 +197,10 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
          }
          if (view == "diff") legend.Add(new LegendVM { Dot = "#FF28C8", Text = $"{changed} pixel cambiati rispetto all'immagine convertita in colori GBA" });
          if (view == "map") {
-            foreach (var b in pals) legend.Add(new LegendVM { Dot = SlotColor(input, b.G, b.B), Text = "pal " + StudioEngine.SlotLabel(input, b.G, b.B) });
+            foreach (var b in pals) {
+               var who = result.PerTile ? "" : string.Join(", ", result.Parts.Where(p => p.Bin == b && items.Any(it => it.Im.Id == p.ImageId)).Select(p => StudioEngine.PartName(result, p)));
+               legend.Add(new LegendVM { Dot = SlotColor(input, b.G, b.B), Text = "pal " + StudioEngine.SlotLabel(input, b.G, b.B) + (who.Length > 0 ? $" ({who})" : "") });
+            }
             if (overflow) legend.Add(new LegendVM { Text = "bordo rosso: tile >15 colori da decidere · giallo: decisione presa · tile diviso in diagonale: 2 layer" });
             legend.Add(new LegendVM { Text = "Passa il mouse su una palette (scheda Palette) per evidenziarla.", Kind = "faint" });
          }
@@ -203,16 +209,21 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
             if (all) legend.Add(new LegendVM { Text = "Blocchi con lo stesso numero sono uguali: nel blockset ce n'è uno solo.", Kind = "faint" });
             if (conflicts > 0) legend.Add(new LegendVM { Text = $"rosso: {conflicts} blocchi servirebbero 3 layer (vedi Consigli)", Kind = "bad" });
          }
+         if (view == "edit") {
+            if (all) legend.Add(new LegendVM { Text = "Per modificare i pixel scegli una singola immagine a sinistra.", Kind = "warn" });
+            else legend.Add(new LegendVM { Text = "Clic: disegna · clic destro: prendi il colore · Ctrl+Z / Ctrl+Y: annulla / ripeti i tratti · le modifiche restano qui: \"Salva PNG…\" per tenerle in un file" });
+         }
          if (picking >= 0) legend.Insert(0, new LegendVM { Text = "Clicca sul colore da rendere trasparente.", Kind = "warn" });
          layItems = items;
          ViewerBitmap = new StudioBitmap { Width = W, Height = H, Pixels = px, Scale = z, Checker = true, Overlays = ov };
          ViewerLegend = legend;
+         RenderEditTools();
          NotifyViewer();
       }
 
       private void NotifyViewer() => NotifyPropertiesChanged(nameof(ViewerBitmap), nameof(ViewerTitle), nameof(ViewerLegend), nameof(HasView), nameof(ShowEmptyHint), nameof(EmptyHint),
          nameof(ZoomLabel), nameof(IsPicking), nameof(IsPainting), nameof(ShowBlockTools), nameof(ShowShapeLayout), nameof(ShapeLayout),
-         nameof(ViewResult), nameof(ViewOrig), nameof(ViewMap), nameof(ViewDiff), nameof(ViewBlocks), nameof(BgOptions), nameof(SelectedBgIndex), nameof(SelectedBgOption), nameof(ShowBgSelect), nameof(BgHint));
+         nameof(ViewResult), nameof(ViewOrig), nameof(ViewMap), nameof(ViewDiff), nameof(ViewBlocks), nameof(ViewEdit), nameof(BgOptions), nameof(SelectedBgIndex), nameof(SelectedBgOption), nameof(ShowBgSelect), nameof(BgHint));
 
       private void GridOverlay(List<StudioOverlay> ov, ImgResult im, int z, int ox, int oy) {
          double px = 1.0 / z;
@@ -269,7 +280,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
             if (o != null) opts.Add((new BgRef(false, 0, c.imageId, c.bx, c.by), $"★ {o.Name} ({c.bx},{c.by})", Tgt(o)));
          }
          foreach (var o in images) if (o.W <= 16 && o.H <= 16 && !opts.Any(p => !p.r.Existing && p.r.ImageId == o.Id && p.r.Bx == 0 && p.r.By == 0)) opts.Add((new BgRef(false, 0, o.Id, 0, 0), o.Name, Tgt(o)));
-         if (img.Bg != null && img.Bg.Existing) opts.Insert(0, (img.Bg, "blocco esistente " + Hex3(limits.BlockBase(G.S) + img.Bg.Slot), G.S));
+         if (img.Bg != null && img.Bg.Existing) opts.Insert(0, (img.Bg, "blocco esistente " + Hex3(limits.BlockBase(img.Bg.Group) + img.Bg.Slot), img.Bg.Group));
          return opts.Where(o => o.target == G.P || o.target == Tgt(img)).ToList();
       }
 
@@ -310,6 +321,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
       /// <summary> Coordinates in pixels of the GBA picture (the view divides by the zoom). </summary>
       public void ViewerMouseMove(double x, double y) {
          if (picking >= 0) { ViewerTip = "Clicca sul colore da rendere trasparente"; return; }
+         if (view == "edit") { EditMouseMove(x, y); return; }
          var h = Hit(x, y);
          if (h == null || result == null) { ViewerTip = null; return; }
          var (im, px, py) = h.Value;
@@ -330,7 +342,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
                var f = b.Content?.From;
                if (b.Ref != null && f != null && (f.Value.imageId != im.Id || f.Value.bx != bx || f.Value.by != by))
                   txt += $"\nuguale a un blocco già esistente ({ImgName(f.Value.imageId)} {f.Value.bx},{f.Value.by}): riusato";
-               var pl = result.Blocks.Place;
+               var pl = result.Blocks.Places[b.Ref?.G ?? G.S];
                if (pl != null && b.Ref != null) {
                   var c = pl.Conflicts.FirstOrDefault(c => c.Im.Id == im.Id && c.Slot == b.Ref.Value.N);
                   if (c != null) txt += "\n⚠ " + (c.Kind == "esistente" ? "sopra un blocco esistente: va confermato" : c.Kind == "altro" ? "sopra un altro oggetto" : "fuori dal blockset");
@@ -353,6 +365,11 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
                var p = cell.Parts[i];
                t += $"\n{(cell.Parts.Count > 1 ? (i > 0 ? "sopra: " : "sotto: ") : "")}tile {Hex3(StudioEngine.TileNum(input, p.Tile))} · pal {StudioEngine.SlotLabel(input, p.Bin.G, p.Bin.B)}{FlipText(p.Flip)}";
             }
+            if (result.Plans.TryGetValue(im.Id, out var plan) && plan.Parts.Count > 1 && cell.Parts.Count > 0) {
+               var u = cell.Parts[0].U;
+               var part = plan.Parts.FirstOrDefault(p => p.Us.Any(x => x.Id == u));
+               if (part != null) t += $"\nparte {part.Letter} dell'immagine ({part.Colors.Length} colori)";
+            }
             if (cell.Ov == OverflowMode.Auto) t += "\n⚠ più di 15 colori: decidi nei Consigli";
             else if (cell.Ov != OverflowMode.None) t += "\n" + (cell.Ov == OverflowMode.Split ? "diviso in 2 layer" : "colori ridotti");
          }
@@ -360,6 +377,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
       }
 
       public void ViewerMouseDown(double x, double y) {
+         if (view == "edit" && picking < 0) { EditMouseDown(x, y, false); return; }
          var h = Hit(x, y);
          if (picking >= 0) {
             var img = images.FirstOrDefault(i => i.Id == picking);
@@ -389,6 +407,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
       }
 
       public void ViewerMouseUp() {
+         if (stroking) { EditMouseUp(); return; }
          if (!painting) return;
          painting = false;
          if (paintedSomething) Recompute();
@@ -438,14 +457,24 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
       }
       public bool PlaceRect { get => !fillPlacement; set { if (value == !fillPlacement) return; fillPlacement = !value; Recompute(); } }
       public bool PlaceFill { get => fillPlacement; set => PlaceRect = !value; }
-      public bool PickExBg { get => pickExBg; set { if (pickExBg == value) return; pickExBg = value; RenderSheet(); } }
+      public bool PickExBg {
+         get => pickExBg;
+         set {
+            if (pickExBg == value) return;
+            pickExBg = value;
+            // the background is for the image selected on the left (else the object chosen for placement)
+            pickBgFor = !value ? -1 : images.Any(i => i.Id == selected) ? selected : PlaceTargetObj()?.Id ?? -1;
+            RenderSheet();
+         }
+      }
+      private int pickBgFor = -1;
       public string PlaceHint { get; private set; }
       public ICommand PlaceAutoCommand { get; private set; }
 
       private StudioBitmap sheetBase;
       private const int SheetZoom = 3;
 
-      private List<ImgResult> PlaceableObjects() => result == null ? new() : result.Imgs.Where(im => im.Blocks.Any(b => b != null)).ToList();
+      private List<ImgResult> PlaceableObjects() => result == null ? new() : result.Imgs.Where(im => im.Blocks.Any(b => b != null) && (!result.Add || im.Img.Target == sheetGroup)).ToList();
       private ImgResult PlaceTargetObj() {
          var list = PlaceableObjects();
          var im = list.FirstOrDefault(x => x.Id == placeObj) ?? list.FirstOrDefault();
@@ -506,43 +535,52 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
          var g = sheetGroup;
          var gi = existing.Groups[g];
          var input = Input();
-         var add = g == G.S && result != null && result.Add;
-         var pl = add ? result.Blocks.Place : null;
+         var add = result != null && result.Add && (g == G.S || images.Any(i => i.Target == G.P));
+         var addP = add && g == G.P;
+         var pl = add ? result.Blocks.Places[g] : null;
+         bool Free(int i, ExBlock b) => addP ? existing.PrimaryBlockFree(i) : b == null || b.Empty;
+         Func<int, int[]> palOf = result != null && result.Add ? s => StudioEngine.PalAfter(input, result, s) : null;
+         var changed = result != null && result.Add ? new HashSet<int>(result.SlotChanges.Values.SelectMany(c => c.Blocks).Where(x => x.g == g).Select(x => x.b)) : new HashSet<int>();
          if (sheetKind == "blocks") {
             if (gi.Blocks.Count == 0) return false;
-            ShowPlaceBar = add;
-            if (add) RenderPlaceBar();
+            ShowPlaceBar = result != null && result.Add;
+            if (ShowPlaceBar) RenderPlaceBar();
             int n = Math.Max(gi.Blocks.Count, limits.MaxBlocks(g)), rows = (n + 7) / 8;
             var d = new int[128 * rows * 16];
-            for (int i = 0; i < gi.Blocks.Count; i++) if (!(pl != null && pl.Taken.ContainsKey(i))) StudioEngine.DrawExBlock(existing, d, 128, i % 8 * 16, i / 8 * 16, gi.Blocks[i].Words);
+            for (int i = 0; i < gi.Blocks.Count; i++) if (!(pl != null && pl.Taken.ContainsKey(i))) StudioEngine.DrawExBlock(existing, d, 128, i % 8 * 16, i / 8 * 16, gi.Blocks[i].Words, palOf);
             if (pl != null) foreach (var (s, t) in pl.Taken) StudioEngine.DrawBlock(input, result, d, 128, s % 8 * 16, s / 8 * 16, t.im.Blocks[t.i].Content);
             var ov = new List<StudioOverlay>();
             for (int i = 0; i < n; i++) {
                var b = i < gi.Blocks.Count ? gi.Blocks[i] : null;
-               if ((b == null || b.Empty) && !(pl != null && pl.Taken.ContainsKey(i))) {
+               if (Free(i, b) && !(pl != null && pl.Taken.ContainsKey(i))) {
                   ov.Add(new StudioOverlay { Kind = OverlayKind.Fill, X = i % 8 * 16, Y = i / 8 * 16, W = 16, H = 16, Color = C("#4CC38A", b != null ? .22 : .10) });
                   ov.Add(new StudioOverlay { Kind = OverlayKind.Dash, X = i % 8 * 16, Y = i / 8 * 16, W = 16, H = 16, Color = C("#4CC38A", .7), Thickness = 1 });
                }
             }
             SheetGrid(ov, 8, rows, 16, 128, rows * 16, .12);
+            foreach (var i in changed) if (!(pl != null && pl.Taken.ContainsKey(i)))
+               ov.Add(new StudioOverlay { Kind = OverlayKind.Stroke, X = i % 8 * 16, Y = i / 8 * 16, W = 16, H = 16, Color = C("#FF9A3C"), Thickness = 2 });
             if (pl != null) {
                var sel = PlaceTargetObj();
                foreach (var (s, t) in pl.Taken) {
-                  var over = s < gi.Blocks.Count && !gi.Blocks[s].Empty;
+                  var over = !Free(s, s < gi.Blocks.Count ? gi.Blocks[s] : null);
                   if (over && !(t.im.Img.Place != null && t.im.Img.Place.Overwrite)) ov.Add(new StudioOverlay { Kind = OverlayKind.Fill, X = s % 8 * 16, Y = s / 8 * 16, W = 16, H = 16, Color = C("#F2555A", .35) });
                   ov.Add(new StudioOverlay { Kind = OverlayKind.Stroke, X = s % 8 * 16, Y = s / 8 * 16, W = 16, H = 16, Color = C(ObjColor(t.im.Id)), Thickness = sel != null && sel.Id == t.im.Id ? 3 : 2 });
                }
             }
             sheetBase = new StudioBitmap { Width = 128, Height = rows * 16, Pixels = d, Scale = SheetZoom, Checker = true, Overlays = ov };
             int nEmpty = gi.Blocks.Count(b => b.Empty), beyond = Math.Max(0, limits.MaxBlocks(g) - gi.Blocks.Count);
-            SheetInfo = $"{gi.Blocks.Count} blocchi esistenti · {nEmpty} vuoti" + (beyond > 0 ? $" · {beyond} da allocare" : "") + (pl != null ? $" · {pl.Taken.Count} nuovi piazzati" : "");
-            SheetNote = add ? "Blockset del secondario, 8 per riga come in HMA. Verde = libero; bordo colorato = blocchi nuovi (un colore per oggetto); rosso = finirebbero sopra blocchi esistenti (da confermare nei Consigli)."
-               : "Blockset esistente, 8 per riga come in HMA. In verde i posti liberi: blocchi vuoti (nessun pixel) o non ancora allocati.";
+            var nFree = addP ? Enumerable.Range(0, n).Count(i => existing.PrimaryBlockFree(i)) : 0;
+            SheetInfo = $"{gi.Blocks.Count} blocchi esistenti · " + (addP ? $"{nFree} liberi" : $"{nEmpty} vuoti") + (beyond > 0 ? $" · {beyond} da allocare" : "") + (pl != null ? $" · {pl.Taken.Count} nuovi piazzati" : "");
+            SheetNote = (addP ? $"Blockset del PRIMARIO (condiviso da {Users(G.P)} mappe), 8 per riga come in HMA. Verde = libero: vuoto e non messo in nessuna mappa (un blocco vuoto usato in qualche mappa non è libero). Bordo colorato = blocchi nuovi; rosso = finirebbero sopra blocchi esistenti."
+               : add ? "Blockset del secondario, 8 per riga come in HMA. Verde = libero; bordo colorato = blocchi nuovi (un colore per oggetto); rosso = finirebbero sopra blocchi esistenti (da confermare nei Consigli)."
+               : "Blockset esistente, 8 per riga come in HMA. In verde i posti liberi: blocchi vuoti (nessun pixel) o non ancora allocati.") +
+               (changed.Count > 0 ? $" Bordo arancione: {changed.Count} blocchi esistenti che cambiano colore per una palette sovrascritta (già disegnati coi colori nuovi)." : "");
             return true;
          }
          var tiles = existing.TilesOf(g);
          if (tiles.Length == 0) return false;
-         var finals = add ? result.Groups[G.S].Finals : null;
+         var finals = add ? result.Groups[g].Finals : null;
          int count = finals != null ? finals.Count : tiles.Length, trows = (count + 15) / 16;
          int tbase = limits.TileBase(g);
          var home = existing.Groups[G.S].TileHome; var homeP = existing.Groups[G.P].TileHome;
@@ -554,7 +592,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
             if (t == null) continue;
             int[] pal = null;
             if (isNew) pal = result.Groups[f.Bin.Value.G].Pals[f.Bin.Value.B];
-            else if (home.TryGetValue(tbase + k, out var hs) || homeP.TryGetValue(tbase + k, out hs)) pal = existing.Pal(hs);
+            else if (home.TryGetValue(tbase + k, out var hs) || homeP.TryGetValue(tbase + k, out hs)) pal = palOf != null ? palOf(hs) : existing.Pal(hs);
             int ox = k % 16 * 8, oy = k / 16 * 8;
             for (int p = 0; p < 64; p++) {
                var v = t[p]; if (v == 0) continue;
@@ -564,7 +602,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
             }
          }
          var tov = new List<StudioOverlay>();
-         if (g == G.S) foreach (var k in existing.Groups[G.S].UnusedTiles) {
+         foreach (var k in g == G.S ? existing.Groups[G.S].UnusedTiles : addP ? existing.UnusedPrimaryTiles() : new List<int>()) {
             if (finals != null && k < finals.Count && finals[k] != null && finals[k].Recycled) continue;
             tov.Add(new StudioOverlay { Kind = OverlayKind.Stroke, X = k % 16 * 8, Y = k / 16 * 8, W = 8, H = 8, Color = C("#F0B429", .85), Thickness = 1 });
          }
@@ -574,7 +612,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
          sheetBase = new StudioBitmap { Width = 128, Height = trows * 8, Pixels = td, Scale = SheetZoom, Checker = true, Overlays = tov };
          int nNew = finals?.Count(f => f != null && !f.Existing) ?? 0, nRec = finals?.Count(f => f != null && f.Recycled) ?? 0;
          SheetInfo = $"{tiles.Length} tile esistenti" + (finals != null ? $" + {nNew} nuovi" + (nRec > 0 ? $" ({nRec} nei posti liberi)" : "") : "") + $" · {limits.MaxTiles(g) - count} posti liberi";
-         SheetNote = "Tile colorati con la palette del primo blocco che li usa (grigi se nessun blocco li usa)." + (g == G.S ? " Giallo: tile che nessun blocco usa." : "") + (finals != null ? " Blu: tile nuovi." : "");
+         SheetNote = "Tile colorati con la palette del primo blocco che li usa (grigi se nessun blocco li usa)." + (g == G.S ? " Giallo: tile che nessun blocco usa." : addP ? " Giallo: tile che nessun blocco di nessuna mappa usa (i posti liberi del primario)." : "") + (finals != null ? " Blu: tile nuovi." : "");
          return true;
       }
 
@@ -583,7 +621,8 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
          var cur = PlaceTargetObj();
          PlaceObjects = list.Select(im => new NamedOption { Id = im.Id, Name = $"{im.Img.Name} ({im.Blocks.Count(b => b != null)} blocchi)" }).ToList();
          selectedPlaceObject = PlaceObjects.FirstOrDefault(o => cur != null && o.Id == cur.Id);
-         PlaceHint = pickExBg ? "Clicca un blocco esistente da usare come sfondo."
+         PlaceHint = pickExBg ? $"Clicca un blocco esistente da usare come sfondo di {ImgName(pickBgFor)}" + (sheetGroup == G.S ? " (i blocchi del primario, come l'erba, sono nella scheda Primario)." : ".")
+            : list.Count == 0 ? (sheetGroup == G.P ? "Nessuna immagine va nel primario: qui puoi solo scegliere uno sfondo." : "Nessuna immagine va nel secondario: qui puoi solo scegliere uno sfondo.")
             : !fillPlacement ? "Clicca una casella: l'oggetto selezionato parte da lì (angolo in alto a sinistra)."
             : "I blocchi vanno da soli nei primi posti liberi, senza doppioni.";
       }
@@ -624,11 +663,16 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
             if (i < 0 || i >= Math.Max(gi.Blocks.Count, limits.MaxBlocks(g))) { SheetTip = null; return true; }
             var b = i < gi.Blocks.Count ? gi.Blocks[i] : null;
             var num = Hex3(limits.BlockBase(g) + i);
-            var pl = g == G.S && result != null && result.Add ? result.Blocks.Place : null;
+            var addP = g == G.P && result != null && result.Add && images.Any(i => i.Target == G.P);
+            var pl = result != null && result.Add && (g == G.S || addP) ? result.Blocks.Places[g] : null;
             (ImgResult im, int i) t = default;
             var hasT = pl != null && pl.Taken.TryGetValue(i, out t);
             var txt = b == null ? $"blocco {num} · non ancora allocato: libero"
-               : $"blocco {num} · " + (b.Empty ? "vuoto (nessun pixel): libero" : "esistente · " + existing.LayerName(b.Attr)) + (b.Unknown ? "\nusa tile mancanti" : "");
+               : $"blocco {num} · " + (b.Empty ? (addP && !existing.PrimaryBlockFree(i) ? "vuoto, ma usato in qualche mappa (o riservato): occupato" : "vuoto (nessun pixel): libero") : "esistente · " + existing.LayerName(b.Attr)) + (b.Unknown ? "\nusa tile mancanti" : "");
+            if (b != null && !hasT && result != null && result.Add) {
+               var sc = result.SlotChanges.Values.FirstOrDefault(c => c.Blocks.Contains((g, i)));
+               if (sc != null) txt += $"\n⚠ cambia colore: usa colori della palette {sc.Slot}, sovrascritta";
+            }
             if (hasT) {
                int bx = t.i % t.im.Bw, by = t.i / t.im.Bw;
                txt = $"blocco {num} · NUOVO: {t.im.Img.Name} ({bx},{by})";
@@ -637,6 +681,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
             var selObj = pl != null ? PlaceTargetObj() : null;
             if (pl != null && !pickExBg) txt += (hasT && (selObj == null || t.im.Id != selObj.Id)) ? "\nclic: seleziona questo oggetto" : !fillPlacement ? "\nclic: sposta qui l'oggetto selezionato (angolo in alto a sinistra)" : "";
             if (pickExBg && b != null && !b.Empty) txt += "\nclic: usa come sfondo";
+            if (g == G.P && result != null && result.Add && !addP && sheetKind == "blocks") txt += "\n(per aggiungere blocchi qui, metti un'immagine nel Primario)";
             SheetTip = txt;
             DrawPlaceGhost(i);
             return true;
@@ -647,24 +692,26 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
          if (k < 0 || k >= tiles.Length) { SheetTip = null; return true; }
          var n = limits.TileBase(g) + k;
          var uses = (existing.Groups[G.S].TileUse.TryGetValue(n, out var u1) ? u1 : 0) + (existing.Groups[G.P].TileUse.TryGetValue(n, out var u2) ? u2 : 0);
-         SheetTip = $"tile {Hex3(n)} · " + (uses > 0 ? $"usato in {uses} voci di blocco" : "nessun blocco lo usa");
+         var others = g == G.P && images.Any(i => i.Target == G.P) && existing.Share.Tiles.Contains(n);
+         SheetTip = $"tile {Hex3(n)} · " + (uses > 0 ? $"usato in {uses} voci di blocco" : others ? "usato dai blocchi di altri tileset secondari" : "nessun blocco lo usa");
          return true;
       }
 
       // where the selected object would go
       private void DrawPlaceGhost(int a) {
-         if (sheetBase == null || result == null || !result.Add || sheetKind != "blocks" || sheetGroup != G.S || fillPlacement || pickExBg) return;
+         var g = sheetGroup;
+         if (sheetBase == null || result == null || !result.Add || sheetKind != "blocks" || result.Blocks.Places[g] == null || fillPlacement || pickExBg) return;
          var im = PlaceTargetObj();
          if (im == null || a < 0) { SheetBitmap = sheetBase; NotifyPropertyChanged(nameof(SheetBitmap)); return; }
-         var gi = existing.Groups[G.S];
-         var pl = result.Blocks.Place;
+         var gi = existing.Groups[g];
+         var pl = result.Blocks.Places[g];
          var ov = new List<StudioOverlay>(sheetBase.Overlays);
          for (int i = 0; i < im.Blocks.Length; i++) {
             if (im.Blocks[i] == null) continue;
             int col = a % 8 + i % im.Bw, s = a + i / im.Bw * 8 + i % im.Bw;
-            if (col > 7 || s >= limits.SecondaryBlocks) continue;
+            if (col > 7 || s >= limits.MaxBlocks(g)) continue;
             var hasT = pl.Taken.TryGetValue(s, out var t);
-            var over = s < gi.Blocks.Count && !gi.Blocks[s].Empty;
+            var over = g == G.P ? !existing.PrimaryBlockFree(s) : s < gi.Blocks.Count && !gi.Blocks[s].Empty;
             var mine = hasT && t.im.Id == im.Id;
             var color = hasT && !mine ? C("#FFAA00", .45) : over ? C("#F2555A", .45) : C("#4CC38A", .45);
             ov.Add(new StudioOverlay { Kind = OverlayKind.Fill, X = s % 8 * 16, Y = s / 8 * 16, W = 16, H = 16, Color = color });
@@ -679,20 +726,25 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
       }
 
       public void SheetMouseDown(double x, double y) {
-         if (result == null || !result.Add || sheetKind != "blocks" || sheetGroup != G.S) return;
+         var g = sheetGroup;
+         if (result == null || !result.Add || sheetKind != "blocks") return;
          var s = SlotAt(x, y);
-         if (s < 0 || s >= limits.SecondaryBlocks) return;
-         var gi = existing.Groups[G.S];
-         var pl = result.Blocks.Place;
+         if (s < 0 || s >= limits.MaxBlocks(g)) return;
+         var gi = existing.Groups[g];
+         var pl = result.Blocks.Places[g];
+         if (pl == null && !pickExBg) return;
+         if (pl == null) pl = new Placement();
          var hasT = pl.Taken.TryGetValue(s, out var t);
          var im = PlaceTargetObj();
          if (pickExBg) {
             var b = s < gi.Blocks.Count ? gi.Blocks[s] : null;
             if (b == null || b.Empty) { RaiseError("Scegli un blocco che disegna qualcosa (es. l'erba)."); return; }
-            if (im == null) return;
-            im.Img.Bg = new BgRef(true, s, 0, 0, 0);
-            pickExBg = false;
-            RaiseMessage($"{im.Img.Name}: sfondo = blocco {Hex3(limits.BlockBase(G.S) + s)}.");
+            var bgFor = pickBgFor >= 0 ? images.FirstOrDefault(i => i.Id == pickBgFor) : im?.Img;
+            if (bgFor == null) return;
+            if (g == G.S && bgFor.Target == G.P) { RaiseError($"{bgFor.Name} va nel primario: come sfondo può usare solo un blocco del primario (le altre mappe non hanno questo secondario)."); return; }
+            bgFor.Bg = new BgRef(true, s, 0, 0, 0, g);
+            pickExBg = false; pickBgFor = -1;
+            RaiseMessage($"{bgFor.Name}: sfondo = blocco {Hex3(limits.BlockBase(g) + s)}.");
             Recompute();
             return;
          }

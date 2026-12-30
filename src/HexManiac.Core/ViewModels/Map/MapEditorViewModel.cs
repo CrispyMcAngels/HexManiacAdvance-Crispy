@@ -223,6 +223,28 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
       public string MovementValueColor => MovementPermissions.HexColor(movementValue);
       public string MovementInfo => MovementPermissions.Explain(movementValue);
 
+      /// <summary> Strength of the colours over the map (percent): low = the blocks stay easy to see. </summary>
+      public int MovementOpacity {
+         get => MovementPermissions.Opacity;
+         set {
+            value = value.LimitToRange(0, 80);
+            if (MovementPermissions.Opacity == value) return;
+            MovementPermissions.Opacity = value;
+            NotifyPropertiesChanged(nameof(MovementOpacity), nameof(MovementOpacityText));
+            primaryMap?.RedrawMovement();
+         }
+      }
+      public string MovementOpacityText => MovementPermissions.Opacity + "%";
+      public bool MovementNumbers {
+         get => MovementPermissions.ShowNumbers;
+         set {
+            if (MovementPermissions.ShowNumbers == value) return;
+            MovementPermissions.ShowNumbers = value;
+            NotifyPropertyChanged();
+            primaryMap?.RedrawMovement();
+         }
+      }
+
       /// <summary> The 64 movement values, in 4 columns (collision 0-3) x 16 rows (elevation 0-15). </summary>
       public ObservableCollection<MovementChipViewModel> MovementChips { get; } = new();
 

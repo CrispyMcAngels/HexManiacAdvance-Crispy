@@ -261,6 +261,9 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
       private bool showMovement;
       public bool ShowMovement { get => showMovement; set => Set(ref showMovement, value, old => ClearPixelCache()); }
 
+      /// <summary> The strength of the colours (or the numbers) of the movement layer changed. </summary>
+      public void RedrawMovement() { if (showMovement) ClearPixelCache(); }
+
       /// <summary> Movement value (0-0x3F) of a map cell, or -1 outside the map. </summary>
       public int GetMovement(int xx, int yy) {
          var layout = GetLayout();

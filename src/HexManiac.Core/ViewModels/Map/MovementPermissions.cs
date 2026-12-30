@@ -35,6 +35,12 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
       public static bool IsBlocked(int value) => Collision(value) != 0;
       public static string Hex(int value) => value.ToString("X2");
 
+      public const int DefaultOpacity = 22;
+      /// <summary> How strong the colour of the cells is over the map: 0 = only the numbers, 100 = the blocks can't be seen. </summary>
+      public static int Opacity { get; set; } = DefaultOpacity;
+      /// <summary> Write the hex value on every cell. </summary>
+      public static bool ShowNumbers { get; set; } = true;
+
       public static (int r, int g, int b) ColorOf(int value) => IsBlocked(value) ? blockedColor : levelColors[Elevation(value)];
 
       /// <summary> #RRGGBB of a value, for the palette chips. </summary>
@@ -88,14 +94,15 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
          if (x + 16 > width || y + 16 > height) return;
          var (cr, cg, cb) = ColorOf(value);
          bool blocked = IsBlocked(value);
+         int tint = Opacity.LimitToRange(0, 100), stripe = Math.Min(100, tint * 2 + 10);
          for (int yy = 0; yy < 16; yy++) {
             for (int xx = 0; xx < 16; xx++) {
                var p = (y + yy) * width + x + xx;
                var c = pixels[p];
                int r = (c >> 10) & 0x1F, g = (c >> 5) & 0x1F, b = c & 0x1F;
-               // half colour, half tile; blocked cells get diagonal stripes so they read even without colours
-               int keep = blocked && ((xx + yy) & 3) == 0 ? 1 : 2;
-               r = (r * keep + cr * (4 - keep)) / 4; g = (g * keep + cg * (4 - keep)) / 4; b = (b * keep + cb * (4 - keep)) / 4;
+               // light tint, so the block stays visible; blocked cells get diagonal stripes so they read even without colours
+               int a = blocked && ((xx + yy) & 7) == 0 ? stripe : tint;
+               r = (r * (100 - a) + cr * a + 50) / 100; g = (g * (100 - a) + cg * a + 50) / 100; b = (b * (100 - a) + cb * a + 50) / 100;
                pixels[p] = UncompressedPaletteColor.Pack(r, g, b);
             }
          }
@@ -104,6 +111,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
             pixels[y * width + x + i] = CanvasDarken(pixels[y * width + x + i]);
             if (i > 0) pixels[(y + i) * width + x] = CanvasDarken(pixels[(y + i) * width + x]);
          }
+         if (!ShowNumbers) return;
          // the value, white with a black outline, centred
          var lit = new bool[9 * 7];
          var digits = new[] { value >> 4, value & 0xF };
@@ -123,7 +131,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
          for (int py = 0; py < 7; py++) for (int px = 0; px < 9; px++) if (lit[py * 9 + px]) pixels[(oy + py) * width + ox + px] = white;
       }
 
-      private static short CanvasDarken(short c) => Images.CanvasPixelViewModel.Darken(c, 6);
+      private static short CanvasDarken(short c) => Images.CanvasPixelViewModel.Darken(c, 3);
    }
 
    /// <summary> One value in the movement permissions palette. </summary>

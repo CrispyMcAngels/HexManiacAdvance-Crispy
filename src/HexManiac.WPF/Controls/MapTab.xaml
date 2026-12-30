@@ -93,6 +93,15 @@
                </Border>
                <TextBlock Grid.Column="1" Margin="6,0,0,0" Text="{Binding MovementInfo}" TextWrapping="Wrap" FontSize="11" />
             </Grid>
+            <DockPanel DockPanel.Dock="Top" Margin="6,4,6,0" ToolTip="Quanto si vedono i colori dei permessi sopra la mappa: più a sinistra, più si vedono i blocchi sotto.">
+               <TextBlock Text="Colori" FontSize="11" VerticalAlignment="Center" Margin="0,0,4,0" />
+               <TextBlock DockPanel.Dock="Right" Text="{Binding MovementOpacityText}" FontSize="11" VerticalAlignment="Center" Width="30" TextAlignment="Right" />
+               <Slider Minimum="0" Maximum="80" SmallChange="2" LargeChange="10" TickFrequency="2" IsSnapToTickEnabled="True" Value="{Binding MovementOpacity}" VerticalAlignment="Center"
+                       Foreground="{DynamicResource Secondary}" Background="{DynamicResource Backlight}" BorderBrush="{DynamicResource Secondary}" />
+            </DockPanel>
+            <CheckBox DockPanel.Dock="Top" Margin="6,4,6,0" IsChecked="{Binding MovementNumbers}" ToolTip="Scrive su ogni cella il valore del permesso.">
+               <TextBlock Text="Mostra i numeri" FontSize="11" />
+            </CheckBox>
             <TextBlock DockPanel.Dock="Top" Margin="6,4,6,2" FontSize="10" Foreground="{DynamicResource Secondary}" TextWrapping="Wrap"
                Text="Clic o trascina: dipingi · Ctrl+trascina: rettangolo · Doppio clic: riempi l'area collegata con lo stesso valore · Clic destro: prendi il valore di una cella. I blocchi non cambiano." />
             <UniformGrid DockPanel.Dock="Top" Columns="4" Margin="6,4,6,0">

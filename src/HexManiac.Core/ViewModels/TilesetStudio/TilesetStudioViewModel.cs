@@ -586,7 +586,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
                int maxT = Math.Max(limits.UsableTiles(g), exT), maxB = limits.MaxBlocks(g);
                var share = g == G.P ? existing.Share : null;
                var unusedT = g == G.P ? ex.UnusedPrimaryTiles().Count : ex.Groups[g].UnusedTiles.Count;
-               int exB = g == G.P ? Enumerable.Range(0, maxB).Count(b => !existing.PrimaryBlockFree(b)) : gi.Blocks.Count(b => !b.Empty);
+               int exB = g == G.P ? Enumerable.Range(0, maxB).Count(b => !existing.BlockFree(g, b)) : Enumerable.Range(0, gi.Blocks.Count).Count(b => !existing.BlockFree(g, b));
                var st = result != null ? StudioEngine.Stats(input, result, g) : new GroupStats();
                int a = limits.FirstSlot(g), z = a + limits.MaxPals(g);
                var freeCols = fixedBins.Where(f => f.Usable && !f.ReadOnly && f.Slot >= a && f.Slot < z).Sum(f => f.Overwritten ? 15 : 15 - f.UsedIdx.Count);

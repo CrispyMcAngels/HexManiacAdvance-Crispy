@@ -200,6 +200,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
                   var ex0 = existing.Groups[s.Group].Blocks;
                   var usedIn = s.Slots.Select(n => existing.BlockUsage(s.Group, n)).Where(u => u.cells > 0).ToList();
                   var special = s.Slots.Count(n => n < ex0.Count && (ex0[n].Attr & limits.BehaviorBits) != 0);
+                  var thirds = s.Slots.Count(n => existing.IsThirdLayer(s.Group, n) && (n == 0 || !s.Slots.Contains(n - 1)));
                   var shown = s.Slots.Where(n => n < ex0.Count).Take(10).ToList();
                   var strips = new List<PreviewVM>();
                   if (shown.Count > 0 && res.Blocks.Places[s.Group] is Placement rp) {
@@ -218,6 +219,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
                            : $"**{usedIn.Count}** {(usedIn.Count == 1 ? "è già messo" : "sono già messi")} nelle mappe, in **{usedIn.Sum(u => u.cells)}** caselle: lì comparirà la grafica nuova" + (Users(s.Group) > 1 ? $" (nelle {Users(s.Group)} mappe che usano questo tileset, a meno che tu non scelga di fare una copia)." : "."),
                         special == 0 ? "" : keepBehavior ? $"**{special}** hanno un comportamento (erba, acqua, porta…): resta quello di prima. Se non lo vuoi, togli \"Tieni il comportamento\" nella scheda Generato."
                            : $"**{special}** avevano un comportamento (erba, acqua, porta…): diventano blocchi normali.",
+                        thirds == 0 ? "" : $"⚠ **{thirds}** {(thirds == 1 ? "è il terzo layer del blocco triplo che lo precede" : "sono il terzo layer dei blocchi tripli che li precedono")}: la nuova grafica si vedrà anche sopra {(thirds == 1 ? "quello" : "quelli")}.",
                      }.Where(p => p.Length > 0).ToList(),
                      Previews = strips,
                      Actions = { new ActionVM { Label = "Mostra", Command = new StudioCommand(() => ShowSheet("blocks", sug.Group)) }, new ActionVM { Label = "Va bene così", Command = new StudioCommand(() => Ignore(sug)) } },

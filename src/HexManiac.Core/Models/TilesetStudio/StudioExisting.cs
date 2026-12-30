@@ -113,9 +113,32 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       /// <summary> How many map cells (and in how many layouts) use each block of a tileset, in every map sharing it. </summary>
       public (int cells, int maps) BlockUsage(int g, int slot) {
          lock (shareLock) {
-            if (usage[g] == null) { try { usage[g] = usageLoader?.Invoke(g) ?? new(); } catch { usage[g] = new(); } }
-            return usage[g].TryGetValue(slot, out var u) ? u : (0, 0);
+            var own = Placed(g, slot);
+            if (!IsThirdLayer(g, slot)) return own;
+            var over = slot > 0 ? Placed(g, slot - 1) : Placed(G.P, Limits.PrimaryBlocks - 1);   // it's also seen wherever the triple block is
+            return (own.cells + over.cells, Math.Max(own.maps, over.maps));
          }
+      }
+      private (int cells, int maps) Placed(int g, int slot) {
+         if (usage[g] == null) { try { usage[g] = usageLoader?.Invoke(g) ?? new(); } catch { usage[g] = new(); } }
+         return usage[g].TryGetValue(slot, out var u) ? u : (0, 0);
+      }
+
+      /// <summary> Triple blocks (3 and 6) and Top-2 blocks (8) of the triple-layer engines draw the bottom half of the NEXT block as their third layer. </summary>
+      public bool IsThirdLayer(int g, int slot) {
+         if (Limits.AttrBytes != 4) return false;
+         var (pg, ps) = slot > 0 ? (g, slot - 1) : (G.P, g == G.S ? Limits.PrimaryBlocks - 1 : -1);
+         if (ps < 0 || ps >= Groups[pg].Blocks.Count) return false;
+         return (Groups[pg].Blocks[ps].Attr >> 28) is 3 or 6 or 8;
+      }
+
+      /// <summary> A block is free if it draws nothing, no map places it and it isn't the third layer of the block before. </summary>
+      public bool BlockFree(int g, int slot) {
+         if (g == G.P && slot == 0) return false;
+         var bl = Groups[g].Blocks;
+         if (slot < bl.Count && !bl[slot].Empty) return false;
+         if (IsThirdLayer(g, slot)) return false;
+         return g == G.P ? !Share.MapBlocks.Contains(slot) : BlockUsage(g, slot).cells == 0;
       }
 
       /// <summary> The same tilesets as if these blocks didn't exist: the tiles and colours only they use become free. </summary>
@@ -386,13 +409,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
          return result;
       }
 
-      /// <summary> A primary block is free if it draws nothing and no map places it. </summary>
-      public bool PrimaryBlockFree(int b) {
-         var bl = Groups[G.P].Blocks;
-         if (b == 0) return false;
-         if (b < bl.Count && !bl[b].Empty) return false;
-         return !Share.MapBlocks.Contains(b);
-      }
+      public bool PrimaryBlockFree(int b) => BlockFree(G.P, b);
 
       public static byte[][] Unpack(byte[] src) {
          var n = src.Length / 32;

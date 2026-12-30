@@ -758,7 +758,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       }
 
       /// <summary> Is this place of the blockset taken? Primary: also if it draws nothing but some map of the ones sharing it places it. </summary>
-      public static bool IsOccupied(StudioExisting ex, int g, int s) => g == G.P ? !ex.PrimaryBlockFree(s) : s < ex.Groups[g].Blocks.Count && !ex.Groups[g].Blocks[s].Empty;
+      public static bool IsOccupied(StudioExisting ex, int g, int s) => !ex.BlockFree(g, s);
 
       // add mode: which slot of the blockset (primary or secondary) gets each new block
       private static Placement PlaceBlocks(StudioInput input, List<ImgResult> imgs, int g) {

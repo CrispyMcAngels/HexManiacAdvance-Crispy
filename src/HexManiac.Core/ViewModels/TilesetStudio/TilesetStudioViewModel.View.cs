@@ -575,7 +575,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
          var add = result != null && result.Add && (g == G.S || images.Any(i => i.Target == G.P));
          var addP = add && g == G.P;
          var pl = add ? result.Blocks.Places[g] : null;
-         bool Free(int i, ExBlock b) => addP ? existing.PrimaryBlockFree(i) : b == null || b.Empty;
+         bool Free(int i, ExBlock b) => addP || g == G.S ? existing.BlockFree(g, i) : b == null || b.Empty;
          Func<int, int[]> palOf = result != null && result.Add ? s => StudioEngine.PalAfter(input, result, s) : null;
          var changed = result != null && result.Add ? new HashSet<int>(result.SlotChanges.Values.SelectMany(c => c.Blocks).Where(x => x.g == g).Select(x => x.b)) : new HashSet<int>();
          if (sheetKind == "blocks") {
@@ -607,8 +607,8 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
             }
             sheetBase = new StudioBitmap { Width = 128, Height = rows * 16, Pixels = d, Scale = SheetZoom, Checker = true, Overlays = ov };
             int nEmpty = gi.Blocks.Count(b => b.Empty), beyond = Math.Max(0, limits.MaxBlocks(g) - gi.Blocks.Count);
-            var nFree = addP ? Enumerable.Range(0, n).Count(i => existing.PrimaryBlockFree(i)) : 0;
-            SheetInfo = $"{gi.Blocks.Count} blocchi esistenti · " + (addP ? $"{nFree} liberi" : $"{nEmpty} vuoti") + (beyond > 0 ? $" · {beyond} da allocare" : "") + (pl != null ? $" · {pl.Taken.Count} nuovi piazzati" : "");
+            var nFree = addP ? Enumerable.Range(0, n).Count(i => existing.BlockFree(g, i)) : g == G.S ? Enumerable.Range(0, gi.Blocks.Count).Count(i => existing.BlockFree(g, i)) : 0;
+            SheetInfo = $"{gi.Blocks.Count} blocchi esistenti · " + (addP || g == G.S ? $"{nFree} liberi" : $"{nEmpty} vuoti") + (beyond > 0 ? $" · {beyond} da allocare" : "") + (pl != null ? $" · {pl.Taken.Count} nuovi piazzati" : "");
             SheetNote = (addP ? $"Blockset del PRIMARIO (condiviso da {Users(G.P)} mappe), 8 per riga come in HMA. Verde = libero: vuoto e non messo in nessuna mappa (un blocco vuoto usato in qualche mappa non è libero). Bordo colorato = blocchi nuovi; rosso = finirebbero sopra blocchi esistenti."
                : add ? "Blockset del secondario, 8 per riga come in HMA. Verde = libero; bordo colorato = blocchi nuovi (un colore per oggetto); rosso = finirebbero sopra blocchi esistenti (da confermare nei Consigli)."
                : "Blockset esistente, 8 per riga come in HMA. In verde i posti liberi: blocchi vuoti (nessun pixel) o non ancora allocati.") +
@@ -708,9 +708,11 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
             var pl = result != null && result.Add && (g == G.S || addP) ? result.Blocks.Places[g] : null;
             (ImgResult im, int i) t = default;
             var hasT = pl != null && pl.Taken.TryGetValue(i, out t);
-            var txt = b == null ? $"blocco {num} · non ancora allocato: libero"
-               : $"blocco {num} · " + (b.Empty && !StudioEngine.IsOccupied(existing, g, i) ? "vuoto (nessun pixel): libero" : b.Empty ? (addP && !existing.PrimaryBlockFree(i) ? "vuoto, ma usato in qualche mappa (o riservato): occupato" : "vuoto (nessun pixel): libero") : "esistente · " + existing.LayerName(b.Attr)) + (b.Unknown ? "\nusa tile mancanti" : "");
-            if (b != null && !b.Empty) txt += "\n" + UsageText(g, i);
+            var third = existing.IsThirdLayer(g, i);
+            var txt = b == null ? $"blocco {num} · non ancora allocato: " + (third ? "occupato" : "libero")
+               : $"blocco {num} · " + (b.Empty && !StudioEngine.IsOccupied(existing, g, i) ? "vuoto (nessun pixel): libero" : b.Empty ? (third ? "vuoto: occupato" : addP || g == G.S ? "vuoto, ma usato in qualche mappa (o riservato): occupato" : "vuoto (nessun pixel): libero") : "esistente · " + existing.LayerName(b.Attr)) + (b.Unknown ? "\nusa tile mancanti" : "");
+            if (third) txt += $"\nè il terzo layer del blocco {Hex3(limits.BlockBase(g) + i - 1)} (triplo): se lo sostituisci cambia anche quello";
+            if (b != null && (!b.Empty || third)) txt += "\n" + UsageText(g, i);
             if (b != null && !hasT && result != null && result.Add) {
                var sc = result.SlotChanges.Values.FirstOrDefault(c => c.Blocks.Contains((g, i)));
                if (sc != null) txt += $"\n⚠ cambia colore: usa colori della palette {sc.Slot}, sovrascritta";
@@ -754,7 +756,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
             int col = a % 8 + i % im.Bw, s = a + i / im.Bw * 8 + i % im.Bw;
             if (col > 7 || s >= limits.MaxBlocks(g)) continue;
             var hasT = pl.Taken.TryGetValue(s, out var t);
-            var over = g == G.P ? !existing.PrimaryBlockFree(s) : s < gi.Blocks.Count && !gi.Blocks[s].Empty;
+            var over = StudioEngine.IsOccupied(existing, g, s);
             var mine = hasT && t.im.Id == im.Id;
             var color = hasT && !mine ? C("#FFAA00", .45) : over ? C("#F2555A", .45) : C("#4CC38A", .45);
             ov.Add(new StudioOverlay { Kind = OverlayKind.Fill, X = s % 8 * 16, Y = s / 8 * 16, W = 16, H = 16, Color = color });

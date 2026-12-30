@@ -1939,6 +1939,12 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
          ViewPort.MapEditor.RaiseRequestTabChange(new TabChangeRequestedEventArgs(tab));
       }
 
+      /// <summary> Crispy tileset animations of this map's tilesets, opened on the block chosen in the map editor. </summary>
+      public void OpenTilesetAnimations() {
+         var tab = new TilesetStudio.TilesetAnimViewModel(viewPort, fileSystem, this, Math.Max(-1, ViewPort.MapEditor.DrawBlockIndex));
+         ViewPort.MapEditor.RaiseRequestTabChange(new TabChangeRequestedEventArgs(tab));
+      }
+
       /// <summary> After Crispy Tileset Studio wrote (or undid) tileset data: redraw the maps and the "shared by" info. </summary>
       public void RefreshAfterTilesetStudio() {
          ClearCaches();

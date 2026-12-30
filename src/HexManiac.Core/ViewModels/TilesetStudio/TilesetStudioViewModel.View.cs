@@ -565,7 +565,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
          var tov = new List<StudioOverlay>();
          SheetGrid(tov, 16, trows, 8, 128, trows * 8, .07);
          sheetBase = new StudioBitmap { Width = 128, Height = trows * 8, Pixels = td, Scale = SheetZoom, Checker = true, Overlays = tov };
-         SheetInfo = $"{n} tile · {n * 100 / limits.MaxTiles(g)}% dello spazio";
+         SheetInfo = $"{n} tile · {n * 100 / limits.UsableTiles(g)}% dello spazio";
       }
 
       private bool RenderExistingSheet() {

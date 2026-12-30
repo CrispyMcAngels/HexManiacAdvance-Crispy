@@ -26,6 +26,8 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       public uint BehaviorBits => AttrBytes == 4 ? 0x1FFu : 0xFFu;          // grass, water, door...
 
       public int MaxTiles(int g) => g == G.P ? PrimaryTiles : SecondaryTiles;
+      public int FirstDoorTile => 1024 - (AttrBytes == 4 ? 8 : 16);         // from here on the game draws opening doors, over whatever is there
+      public int UsableTiles(int g) => g == G.P ? PrimaryTiles : FirstDoorTile - PrimaryTiles;
       public int MaxBlocks(int g) => g == G.P ? PrimaryBlocks : SecondaryBlocks;
       public int MaxPals(int g) => g == G.P ? PrimaryPals : TotalPals - PrimaryPals;
       public int FirstSlot(int g) => g == G.P ? 0 : PrimaryPals;

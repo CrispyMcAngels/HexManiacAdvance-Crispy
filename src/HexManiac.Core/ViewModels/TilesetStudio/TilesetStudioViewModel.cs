@@ -582,8 +582,8 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
             foreach (var g in new[] { G.S, G.P }) {
                if (g == G.P && !images.Any(i => i.Target == G.P)) continue;
                var gi = existing.Groups[g];
-               int maxT = limits.MaxTiles(g), maxB = limits.MaxBlocks(g);
                int exT = existing.TilesOf(g).Length;
+               int maxT = Math.Max(limits.UsableTiles(g), exT), maxB = limits.MaxBlocks(g);
                var share = g == G.P ? existing.Share : null;
                var unusedT = g == G.P ? ex.UnusedPrimaryTiles().Count : ex.Groups[g].UnusedTiles.Count;
                int exB = g == G.P ? Enumerable.Range(0, maxB).Count(b => !existing.PrimaryBlockFree(b)) : gi.Blocks.Count(b => !b.Empty);
@@ -629,7 +629,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
             foreach (var g in G.Both) {
                var has = result != null && images.Any(i => i.Target == g);
                var st = has ? StudioEngine.Stats(input, result, g) : new GroupStats();
-               int maxT = limits.MaxTiles(g), maxB = limits.MaxBlocks(g), maxP = limits.MaxPals(g);
+               int maxT = limits.UsableTiles(g), maxB = limits.MaxBlocks(g), maxP = limits.MaxPals(g);
                bool overT = st.Tiles > maxT, overP = st.Pals > maxP, overB = st.Blocks > maxB;
                var grp = new BudgetGroupVM {
                   Title = G.Name(g),

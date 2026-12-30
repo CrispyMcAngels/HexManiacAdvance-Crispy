@@ -68,6 +68,10 @@
                <TextBlock Text="Crispy Tileset Studio" FontSize="11" />
             </StackPanel>
          </Button>
+         <Button DockPanel.Dock="Top" Margin="6,0,6,4" Padding="4,2" DataContext="{Binding PrimaryMap}" Command="{res:MethodCommand OpenTilesetAnimations}"
+                 ToolTip="Le animazioni dei tileset di questa mappa (acqua, fiori…), primario e secondario: modificale o creane di nuove.">
+            <TextBlock Text="▶ Animazioni dei tileset" FontSize="11" />
+         </Button>
          <!-- Crispy: movement permissions layer (like AdvanceMap) -->
          <ToggleButton DockPanel.Dock="Top" Margin="6,0,6,4" Padding="4,2" IsChecked="{Binding MovementMode}"
                  ToolTip="Mostra su ogni cella della mappa il suo permesso di movimento (come in AdvanceMap) e ti fa dipingere i permessi cella per cella, senza toccare i blocchi. Clicca di nuovo per tornare ai blocchi.">
@@ -1639,13 +1643,19 @@
                   </StackPanel>
                </local:AngleButton>
             </StackPanel>
-            <Button DockPanel.Dock="Top" HorizontalAlignment="Center" Margin="0,0,0,6" Padding="12,3" DataContext="{Binding PrimaryMap}" Command="{res:MethodCommand OpenTilesetStudio}"
-                    ToolTip="Crispy Tileset Studio: trasforma immagini PNG in tile, palette e blocchi per i tileset di questa mappa.">
-               <StackPanel Orientation="Horizontal">
-                  <Path Data="{res:Icon Pencil}" Stretch="Uniform" Fill="{DynamicResource Accent}" Height="12" Margin="0,0,5,0" />
-                  <TextBlock Text="Crispy Tileset Studio" FontSize="11" />
-               </StackPanel>
-            </Button>
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,6" DataContext="{Binding PrimaryMap}">
+               <Button Padding="12,3" Margin="0,0,6,0" Command="{res:MethodCommand OpenTilesetStudio}"
+                       ToolTip="Crispy Tileset Studio: trasforma immagini PNG in tile, palette e blocchi per i tileset di questa mappa.">
+                  <StackPanel Orientation="Horizontal">
+                     <Path Data="{res:Icon Pencil}" Stretch="Uniform" Fill="{DynamicResource Accent}" Height="12" Margin="0,0,5,0" />
+                     <TextBlock Text="Crispy Tileset Studio" FontSize="11" />
+                  </StackPanel>
+               </Button>
+               <Button Padding="12,3" Command="{res:MethodCommand OpenTilesetAnimations}"
+                       ToolTip="Anima questo blocco, o modifica le animazioni che ci sono già nei tileset primario e secondario.">
+                  <TextBlock Text="▶ Animazioni" FontSize="11" />
+               </Button>
+            </StackPanel>
             <StackPanel DockPanel.Dock="Top" HorizontalAlignment="Center" Orientation="Horizontal" Margin="0,0,0,4" DataContext="{Binding PrimaryMap.BlockEditor}">
                <TextBlock Text="Selected Tile:" VerticalAlignment="Center" Margin="5,0" Width="100" TextAlignment="Right" />
                <Border Padding="2" BorderBrush="{DynamicResource Secondary}" BorderThickness="1" Margin="0,0,30,0" VerticalAlignment="Center" HorizontalAlignment="Left">

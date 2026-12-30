@@ -107,6 +107,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
 
       /// <summary> Tiles the tileset animations write to: no block may be using them, yet they are never free. </summary>
       public HashSet<int> AnimatedTiles = new();
+      private readonly Dictionary<int, int> animPixels = new();   // animated tile -> bit mask of the colour indices its frames draw: they are in use even if the still tile lacks them
       public bool[] UnreadAnims = new bool[2];   // per tileset: it has an animation this tool can't read
 
       /// <summary> How many map cells (and in how many layouts) use each block of a tileset, in every map sharing it. </summary>
@@ -177,7 +178,12 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
             foreach (var g in G.Both) {
                var anims = TilesetAnimReader.Read(model, layout, g, lim, rom);
                ex.UnreadAnims[g] = anims.Engine == AnimEngine.Unknown;
-               foreach (var a in anims.Anims) for (int i = 0; i < a.TileCount; i++) ex.AnimatedTiles.Add(a.FirstTile + i);
+               foreach (var a in anims.Anims) for (int i = 0; i < a.TileCount; i++) {
+                  ex.AnimatedTiles.Add(a.FirstTile + i);
+                  var mask = 0;
+                  foreach (var f in a.Frames.Distinct()) for (int b = i * 32; b < i * 32 + 32; b++) mask |= (1 << (f.Data[b] & 15)) | (1 << (f.Data[b] >> 4));
+                  if ((mask &= ~1) != 0) ex.animPixels[a.FirstTile + i] = (ex.animPixels.TryGetValue(a.FirstTile + i, out var m) ? m : 0) | mask;
+               }
             }
          } catch { ex.UnreadAnims = new[] { true, true }; }
          ex.Analyze();
@@ -188,6 +194,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
             foreach (var v in new[] { raw.StructAddress, raw.TilesetAddress, raw.PalAddress, raw.BlocksAddress, raw.AttrAddress, raw.BlockCount }) h = (h ^ (uint)v) * 0x100000001B3;
             foreach (var arr in new[] { raw.Tiles, raw.Pal, raw.Blocks, raw.Attrs }) foreach (var b in arr) h = (h ^ b) * 0x100000001B3;
          }
+         foreach (var t in ex.AnimatedTiles.OrderBy(t => t)) h = ((h ^ (uint)t) * 0x100000001B3 ^ (uint)(ex.animPixels.TryGetValue(t, out var m) ? m : 0)) * 0x100000001B3;
          ex.Fingerprint = h;
          return ex;
       }
@@ -240,7 +247,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       }
 
       // every layout of the layout table (plus the ones map headers point to), with its primary / secondary blockset
-      private static IEnumerable<ModelArrayElement> AllLayouts(IDataModel model) {
+      internal static IEnumerable<ModelArrayElement> AllLayouts(IDataModel model) {
          var seen = new HashSet<int>();
          var list = new List<ModelArrayElement>();
          void Take(ModelArrayElement layout) { if (layout != null && seen.Add(layout.Start)) list.Add(layout); }
@@ -331,6 +338,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
                   if (tn < lim.PrimaryTiles) { sh.Tiles.Add(tn); t = tn < ex.TilesP.Length ? ex.TilesP[tn] : null; }
                   else t = tn - lim.PrimaryTiles < tiles.Length ? tiles[tn - lim.PrimaryTiles] : null;
                   if (t == null || slot >= lim.PrimaryPals) continue;
+                  if (tn < lim.PrimaryTiles && ex.animPixels.TryGetValue(tn, out var moving)) palIdx[slot] = (palIdx.TryGetValue(slot, out var mm) ? mm : 0) | moving;
                   foreach (var px in t) if (px != 0) palIdx[slot] = (palIdx.TryGetValue(slot, out var mk) ? mk : 0) | (1 << px);
                }
                if (palIdx.Count == 0) continue;
@@ -429,6 +437,13 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
                   var t = Tile(tn);
                   if (t == null) { if (tn != 0) { unknown = true; gi.MissingTiles++; } continue; }
                   gi.TileUse[tn] = gi.TileUse.TryGetValue(tn, out var n) ? n + 1 : 1;   // used even if fully transparent: recycling it would change the block
+                  if (animPixels.TryGetValue(tn, out var moving)) {
+                     empty = false;
+                     if (!gi.UsedIdx.TryGetValue(slot, out var inFrames)) gi.UsedIdx[slot] = inFrames = new HashSet<int>();
+                     for (int p = 1; p < 16; p++) if ((moving & (1 << p)) != 0) inFrames.Add(p);
+                     palIdx[slot] = (palIdx.TryGetValue(slot, out var mm) ? mm : 0) | moving;
+                     if (!gi.TileHome.ContainsKey(tn)) gi.TileHome[tn] = slot;
+                  }
                   if (!t.Any(p => p != 0)) continue;
                   empty = false;
                   if (Pal(slot) == null) gi.MissingPals.Add(slot);
@@ -452,7 +467,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
          if (Raw[G.S].Valid) {
             for (int k = 0; k < TilesS.Length; k++) {
                var n = Limits.PrimaryTiles + k;
-               if (!gs.TileUse.ContainsKey(n) && !Groups[G.P].TileUse.ContainsKey(n) && !AnimatedTiles.Contains(n)) gs.UnusedTiles.Add(k);
+               if (!gs.TileUse.ContainsKey(n) && !Groups[G.P].TileUse.ContainsKey(n) && !AnimatedTiles.Contains(n) && n < Limits.FirstDoorTile) gs.UnusedTiles.Add(k);
             }
          }
       }

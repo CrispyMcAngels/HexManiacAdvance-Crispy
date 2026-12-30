@@ -15,12 +15,12 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       Unknown,   // something this editor can't read
    }
 
-   /// <summary> The tiles of one frame (4bpp, 32 bytes each). The same frame can appear more than once in an animation. </summary>
+   /// <summary> The tiles of one frame (4bpp, 32 bytes each), never changed once made. The same frame can appear more than once in an animation. </summary>
    public class AnimFrame {
       public byte[] Data;
       public int Address = -1;       // where it is in the ROM, -1 = new or changed
       public int[] Colors;           // pictures: the pixels in GBA colours (row by row), to match them again when the palette changes
-      public AnimFrame Clone() => new() { Data = (byte[])Data.Clone(), Address = Address, Colors = Colors };
+      public int Pixel(int tile, int x, int y) => (Data[tile * 32 + (y * 8 + x >> 1)] >> ((x & 1) * 4)) & 15;
    }
 
    public class TileAnim {
@@ -29,31 +29,58 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       public int Phase;                      // tick (inside the frame) when the tiles are copied
       public List<AnimFrame> Frames = new();
       public int Width = 2;                  // tiles per row when shown (not in the ROM)
+      public bool InBlocks;                  // shown four by four, as the 2x2 squares of the blocks (not in the ROM)
       public int Palette = -1;               // palette it is shown with (not in the ROM: each block has its own)
       public bool SetStill;                  // write frame 1 in the tileset too, so the map editor shows it
+      public Dictionary<(int slot, int word), int> Words = new();   // blocks that must use the animated tiles (not written yet): block, entry 0-7 -> new value
       public byte[] Raw;                     // table engine: entry with options this editor doesn't handle, kept as it is
       public bool Locked => Raw != null;
-      public int Height => (TileCount + Width - 1) / Math.Max(1, Width);
+      public int Height => InBlocks ? ((TileCount + 3) / 4 + Width / 2 - 1) / (Width / 2) * 2 : (TileCount + Width - 1) / Width;
+      /// <summary> Where a tile is shown, in tiles. </summary>
+      public (int x, int y) Place(int k) => InBlocks ? (k / 4 % (Width / 2) * 2 + (k & 1), k / 4 / (Width / 2) * 2 + (k >> 1 & 1)) : (k % Width, k / Width);
+      /// <summary> The tile shown there, -1 = none. </summary>
+      public int TileAt(int x, int y) {
+         if (x < 0 || y < 0 || x >= Width) return -1;
+         var k = InBlocks ? (y / 2 * (Width / 2) + x / 2) * 4 + (y & 1) * 2 + (x & 1) : y * Width + x;
+         return k < TileCount ? k : -1;
+      }
       public int Period => Ticks * Math.Max(1, Frames.Count);
       public TileAnim Clone() => new() {
-         FirstTile = FirstTile, TileCount = TileCount, Ticks = Ticks, Phase = Phase, Frames = new(Frames), Width = Width, Palette = Palette, SetStill = SetStill, Raw = Raw,
+         FirstTile = FirstTile, TileCount = TileCount, Ticks = Ticks, Phase = Phase, Frames = new(Frames), Width = Width, InBlocks = InBlocks, Palette = Palette, SetStill = SetStill, Raw = Raw, Words = new(Words),
       };
+      public bool Same(TileAnim o) => FirstTile == o.FirstTile && TileCount == o.TileCount && Ticks == o.Ticks && SetStill == o.SetStill && Words.Count == o.Words.Count && Raw == o.Raw &&
+         Frames.Count == o.Frames.Count && Enumerable.Range(0, Frames.Count).All(i => ReferenceEquals(Frames[i], o.Frames[i]));
    }
 
+   /// <summary> The animations of one tileset (primary or secondary). </summary>
    public class TilesetAnims {
       public int Group;
       public AnimEngine Engine;
       public int Callback;                   // raw value of the tileset's field
-      public int BlobStart = -1, BlobSize;   // Crispy: the data written by this editor
+      public int BlobStart = -1, BlobSize;   // the data written by this editor, if any: replaced by the next save
       public string Problem;                 // why it can't be read (Unknown), or what would get lost
       public bool SideEffects;               // Code: the routine does something else too (palettes...)
       public List<TileAnim> Anims = new();
-      public Dictionary<int, int[]> BlockEdits = new();   // blocks that must use the animated tiles: slot -> 8 words
-      public Dictionary<int, uint> BlockAttrs = new();    // new blocks only: slot -> attribute
+      public Dictionary<(int slot, int index), int> Colors = new();   // colours to add to the palettes, in places nobody uses
       public TilesetAnims Clone() => new() {
          Group = Group, Engine = Engine, Callback = Callback, BlobStart = BlobStart, BlobSize = BlobSize, Problem = Problem, SideEffects = SideEffects,
-         Anims = Anims.Select(a => a.Clone()).ToList(), BlockEdits = BlockEdits.ToDictionary(k => k.Key, k => (int[])k.Value.Clone()), BlockAttrs = new(BlockAttrs),
+         Anims = Anims.Select(a => a.Clone()).ToList(), Colors = new(Colors),
       };
+      public bool Same(TilesetAnims o) => Engine == o.Engine && Anims.Count == o.Anims.Count && Colors.Count == o.Colors.Count && Colors.All(c => o.Colors.TryGetValue(c.Key, out var v) && v == c.Value) &&
+         Enumerable.Range(0, Anims.Count).All(i => Anims[i].Same(o.Anims[i]));
+
+      /// <summary> Changes when anything of the animations in the ROM changes. </summary>
+      public ulong Hash() {
+         ulong h = 0xCBF29CE484222325;
+         void Add(int v) => h = (h ^ (uint)v) * 0x100000001B3;
+         Add(Callback); Add((int)Engine);
+         foreach (var a in Anims) {
+            Add(a.FirstTile); Add(a.TileCount); Add(a.Ticks); Add(a.Phase);
+            foreach (var f in a.Frames) { Add(f.Address); foreach (var b in f.Data) Add(b); }
+            if (a.Raw != null) foreach (var b in a.Raw) Add(b);
+         }
+         return h;
+      }
    }
 
    /// <summary> Where this ROM keeps the routines and variables of the tileset animations (found by their code, so it works on every version). </summary>
@@ -149,6 +176,8 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
 
       private static void ReadTable(IDataModel model, TilesetAnims result, int table, StudioLimits lim) {
          result.Engine = AnimEngine.Table;
+         var own = table - AnimPlayer.TableHeader;   // written by this editor?
+         if (own >= 0 && Enumerable.Range(0, 8).All(i => model[own + i] == AnimPlayer.TableMagic[i])) { result.BlobStart = own; result.BlobSize = (int)AnimRom.U32(model, own + 8); }
          int count = table + 16 <= model.Count ? model[table + 15] : 0, broken = 0;
          for (int i = 0; i < count && table + i * 16 + 16 <= model.Count; i++) {
             var e = table + i * 16;
@@ -269,6 +298,8 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
    /// </summary>
    public static class AnimPlayer {
       public static readonly byte[] Magic = System.Text.Encoding.ASCII.GetBytes("CRSPANM1");
+      public static readonly byte[] TableMagic = System.Text.Encoding.ASCII.GetBytes("CRSPANM2");   // table engine: written before the table, only to find our own data again
+      public const int TableHeader = 0x10;
       public const int MaxOffset = 0x68, TablePointerOffset = 0x74, CountOffset = 0x78, SizeOffset = 0x80, TableOffset = 0x90;
       private const int Init = 8, HandlerCode = 0x1C;
       private const string Code =

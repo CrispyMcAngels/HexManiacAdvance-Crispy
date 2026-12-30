@@ -37,7 +37,8 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
                   if (res.PerTile || outs.Count == 0) output.Add($"{name}{st.Pals} palette \"fuori\": una parte della grafica non entra nelle palette esistenti");
                   else output.Add($"{name}{string.Join(", ", outs)}: non {(outs.Count == 1 ? "entra" : "entrano")} nelle palette {(g == G.P ? "del primario" : "esistenti")} (nei Consigli puoi sovrascriverne una)");
                }
-               if (tot > lim.MaxTiles(g)) output.Add(g == G.P ? $"Primario: mancano {tot - lim.MaxTiles(g)} tile liberi (nessun tile del primario è libero in tutte le mappe che lo usano)" : $"{name}{tot} tile su {lim.MaxTiles(g)}");
+               var room = Math.Max(lim.UsableTiles(g), input.Existing.TilesOf(g).Length);   // a full tileset can still reuse its own free tiles
+               if (tot > room) output.Add(g == G.P ? $"Primario: mancano {tot - room} tile liberi (nessun tile del primario è libero in tutte le mappe che lo usano)" : $"{name}{tot} tile su {room} ({DoorNote(lim)})");
                if (st.UnplacedBlocks > 0) output.Add($"{name}{st.UnplacedBlocks} blocchi senza posto");
                if (st.Conflicts > 0) output.Add($"{name}{st.Conflicts} blocchi in conflitto (sovrascrittura da confermare o posizione da cambiare)");
             }
@@ -49,11 +50,13 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
             if (st.Pals > lim.MaxPals(g)) output.Add($"{G.Name(g)}: {st.Pals} palette su {lim.MaxPals(g)}");
             foreach (var p in res.Parts.Where(p => p.PinFailed && res.ById.TryGetValue(p.ImageId, out var pi) && pi.Img.Target == g))
                output.Add($"{StudioEngine.PartName(res, p)} non entra nella palette {p.Pin} che hai scelto (troppi colori insieme)");
-            if (st.Tiles > lim.MaxTiles(g)) output.Add($"{G.Name(g)}: {st.Tiles} tile su {lim.MaxTiles(g)}");
+            if (st.Tiles > lim.UsableTiles(g)) output.Add($"{G.Name(g)}: {st.Tiles} tile su {lim.UsableTiles(g)}" + (g == G.S ? $" ({DoorNote(lim)})" : ""));
             if (st.Blocks > lim.MaxBlocks(g)) output.Add($"{G.Name(g)}: {st.Blocks} blocchi su {lim.MaxBlocks(g)}");
          }
          return output;
       }
+
+      public static string DoorNote(StudioLimits lim) => $"le ultime {1024 - lim.FirstDoorTile} le usa il gioco per le porte che si aprono";
 
       private static VisualOption Option(int index, string title, string shortText, string description) =>
          new() { Index = index, Option = title, ShortDescription = shortText, Description = description };
@@ -108,7 +111,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
                      (changedBlocks > 0 ? $" Attenzione: le palette sovrascritte cambiano colore anche nelle altre mappe." : "")),
                   Option(0, $"Solo la mappa {bank}.{map}", "Crea una copia", $"Copia il tileset {label} solo per questa mappa e aggiunge la grafica lì. Le altre mappe restano col tileset di prima." +
                      (changedBlocks > 0 ? $" Le palette sovrascritte cambiano solo qui ({ownBlocks} blocchi)." : "") +
-                     (g == G.P ? " (Le altre mappe che usano lo stesso secondario non vedranno la grafica nuova del primario.)" : "")),
+                     (g == G.P ? " (Le altre mappe che usano lo stesso secondario non vedranno la grafica nuova del primario.)" + TilesetAnimWriter.PrimaryCopyWarning : "")),
                   cancel };
                prompt = g == G.P
                   ? $"Mappa {bank}.{map}: il tileset PRIMARIO è condiviso da {users} layout. La nuova grafica va nei suoi posti liberi (tile, colori e blocchi che nessuna di quelle mappe usa). Dove aggiungerla?" + overText
@@ -196,7 +199,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
             VisualOption[] options; string prompt;
             if (users > 1) {
                options = new[] {
-                  Option(0, $"Solo la mappa {bank}.{map}", "Consigliato", $"Crea una copia del tileset {label} solo per la mappa {bank}.{map}. Le altre mappe restano come sono."),
+                  Option(0, $"Solo la mappa {bank}.{map}", "Consigliato", $"Crea una copia del tileset {label} solo per la mappa {bank}.{map}. Le altre mappe restano come sono." + (g == G.P ? TilesetAnimWriter.PrimaryCopyWarning : "")),
                   Option(1, $"Tutte le {users} mappe", "Cambia anche le altre", "Il nuovo tileset sostituisce quello attuale in tutte le mappe che lo usano."),
                   cancel };
                prompt = $"Mappa {bank}.{map}: il suo tileset {label} è usato da {users} layout. Dove vuoi il nuovo tileset?";

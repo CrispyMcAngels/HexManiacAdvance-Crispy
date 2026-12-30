@@ -74,7 +74,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
                if (!images.Any(i => i.Target == g)) continue;
                var st = StudioEngine.Stats(input, res, g);
                if (st.Pals > limits.MaxPals(g)) notices.Add(new NoteVM { Kind = "bad", Text = $"{G.Name(g)}: servono {st.Pals} palette ma ne hai {limits.MaxPals(g)}. Applica i consigli qui sotto oppure sposta/riduci qualche immagine." });
-               if (st.Tiles > limits.MaxTiles(g)) notices.Add(new NoteVM { Kind = "bad", Text = $"{G.Name(g)}: {st.Tiles} tile su {limits.MaxTiles(g)} disponibili." });
+               if (st.Tiles > limits.UsableTiles(g)) notices.Add(new NoteVM { Kind = "bad", Text = $"{G.Name(g)}: {st.Tiles} tile su {limits.UsableTiles(g)} disponibili." });
             }
          }
          SuggEmpty = null;

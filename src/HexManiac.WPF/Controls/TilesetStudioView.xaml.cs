@@ -171,6 +171,44 @@ namespace HavenSoft.HexManiac.WPF.Controls {
          e.Handled = true;
       }
 
+      private void SheetMouseUp(object sender, MouseButtonEventArgs e) {
+         var p = SheetCanvas.ToBitmap(e.GetPosition(SheetCanvas));
+         ViewModel?.SheetMouseUp(p.X, p.Y);
+      }
+
+      private void SheetRightDown(object sender, MouseButtonEventArgs e) {
+         var p = SheetCanvas.ToBitmap(e.GetPosition(SheetCanvas));
+         ViewModel?.SheetRightDown(p.X, p.Y);
+         e.Handled = true;
+      }
+
+      private void TrayMouseMove(object sender, MouseEventArgs e) {
+         var vm = ViewModel; if (vm == null) return;
+         var p = TrayCanvas.ToBitmap(e.GetPosition(TrayCanvas));
+         vm.TrayMouseMove(p.X, p.Y);
+         ShowTip(vm.TrayTip, e);
+      }
+
+      private void TrayMouseDown(object sender, MouseButtonEventArgs e) {
+         var vm = ViewModel; if (vm == null) return;
+         var p = TrayCanvas.ToBitmap(e.GetPosition(TrayCanvas));
+         vm.TrayMouseDown(p.X, p.Y);
+         TrayCanvas.CaptureMouse();
+         e.Handled = true;
+      }
+
+      private void TrayMouseUp(object sender, MouseButtonEventArgs e) {
+         if (TrayCanvas.IsMouseCaptured) TrayCanvas.ReleaseMouseCapture();
+         ViewModel?.TrayMouseUp();
+      }
+
+      private void TrayLostCapture(object sender, MouseEventArgs e) => ViewModel?.TrayMouseUp();
+
+      private void TrayMouseLeave(object sender, MouseEventArgs e) {
+         ViewModel?.TrayMouseLeave();
+         HideTip();
+      }
+
       private void SheetMouseLeave(object sender, MouseEventArgs e) {
          ViewModel?.SheetMouseLeave();
          HideTip();

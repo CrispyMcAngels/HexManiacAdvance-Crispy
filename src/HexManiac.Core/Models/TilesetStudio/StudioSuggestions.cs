@@ -31,7 +31,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
    }
 
    public class Suggestion {
-      public string Kind;   // overflow, blockConflict, recycle, topFill, placeOver, placeBad, noSpace, fit, nearEx, near, save
+      public string Kind;   // imgSplit, autoReduced, overflow, blockConflict, recycle, topFill, placeOver, placeBad, noSpace, toPlace, replaced, fit, nearEx, near, save
       public int Group;
       public int ImageId;
       public int K;
@@ -252,6 +252,22 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
                output.Add(new Suggestion { Kind = "imgSplit", ImageId = im.Id, Group = g, N = plan.Natural, MaxCols = plan.Colors, SplitOpts = opts });
             }
          }
+         // 0b) images reduced to one palette by themselves: show what it cost, and the ways to keep more colours
+         if (!input.PerTile) {
+            foreach (var im in res.Imgs) {
+               if (!res.Plans.TryGetValue(im.Id, out var plan) || !plan.Auto || plan.Merges.Count == 0) continue;
+               var g = im.Img.Target;
+               var tot = im.Px.Count(c => c != Transparent);
+               var opts = new List<SplitOpt>();
+               foreach (var k in plan.Natural > 2 ? new[] { 2, plan.Natural } : new[] { Math.Max(2, plan.Natural) }) {
+                  cancel.ThrowIfCancellationRequested();
+                  var r2 = RunWith(input, new Decision { Kind = DecisionKind.PalSplit, ImageId = im.Id, N = k });
+                  var p2 = r2.Plans[im.Id];
+                  opts.Add(new SplitOpt { K = k, Lossless = p2.Merges.Count == 0 && r2.ById[im.Id].Overflow.Count == 0, Res = r2, MaxD = p2.MaxD, Px = p2.MergedPx, Pct = tot > 0 ? p2.MergedPx * 100.0 / tot : 0, St = StudioEngine.Stats(input, r2, g) });
+               }
+               output.Add(new Suggestion { Kind = "autoReduced", ImageId = im.Id, Group = g, N = plan.Merges.Count, MaxCols = plan.Colors, SplitOpts = opts, St = new SubsStats(plan.MaxD, plan.MergedPx, tot > 0 ? plan.MergedPx * 100.0 / tot : 0, 0, new List<int> { im.Id }) });
+            }
+         }
          // 1) tiles with more than 15 colours
          foreach (var im in res.Imgs) {
             if (im.Overflow.Count == 0 || decided.Contains(im.Id)) continue;
@@ -398,6 +414,9 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
          foreach (var g in groupsUsed) {
             var pl = res.Blocks.Places[g];
             if (pl == null) continue;
+            var asked = new HashSet<int>(pl.Conflicts.Where(c => c.Kind == "esistente").Select(c => c.Slot));
+            var replaced = pl.Taken.Keys.Where(s => !asked.Contains(s) && StudioEngine.IsOccupied(input.Existing, g, s)).OrderBy(s => s).ToList();
+            if (replaced.Count > 0) output.Add(new Suggestion { Kind = "replaced", ImageId = -1, Group = g, N = replaced.Count, Slots = replaced });
             foreach (var im in res.Imgs.Where(i => i.Img.Target == g)) {
                var cs = pl.Conflicts.Where(c => c.Im.Id == im.Id).ToList();
                var ex = cs.Where(c => c.Kind == "esistente").ToList();
@@ -405,7 +424,8 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
                if (ex.Count > 0) output.Add(new Suggestion { Kind = "placeOver", ImageId = im.Id, Group = g, Slots = ex.Select(c => c.Slot).ToList() });
                if (oth.Count > 0) output.Add(new Suggestion { Kind = "placeBad", ImageId = im.Id, Group = g, N = oth.Count, OtherImageId = oth.FirstOrDefault(c => c.Other != null)?.Other.Id ?? -1 });
                var un = pl.Unplaced.FirstOrDefault(u => u.Im.Id == im.Id);
-               if (un != null) output.Add(new Suggestion { Kind = "noSpace", ImageId = im.Id, Group = g, N = un.N, W = im.Bw, H = im.Bh });
+               if (un != null && un.Reason == "mano") output.Add(new Suggestion { Kind = "toPlace", ImageId = im.Id, Group = g, N = un.N, Slots = new List<int> { un.N } });
+               else if (un != null) output.Add(new Suggestion { Kind = "noSpace", ImageId = im.Id, Group = g, N = un.N, W = im.Bw, H = im.Bh });
             }
          }
       }

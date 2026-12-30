@@ -109,8 +109,8 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       // add mode: the existing palettes are fixed bins (index = slot), with locked colours.
       // Primary palettes are read-only, unless some image goes into the primary: then their free indices
       // (free in every map sharing the primary) can take new colours too.
-      public static List<FixedBin> ExistingBins(StudioInput input) {
-         var ex = input.Existing; var lim = input.Limits;
+      public static List<FixedBin> ExistingBins(StudioInput input, StudioExisting free = null) {
+         var ex = free ?? input.Existing; var lim = input.Limits;
          var used = ex.Groups[G.S].UsedIdx;
          var over = input.OverwrittenSlots;
          var wp = input.AddPrimary && ex.Share.Valid;
@@ -205,8 +205,8 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       }
 
       // add mode: fixed bins, new colours in free indices, the rest in "outside" palettes (one list per tileset)
-      private static GroupResult PackIntoExisting(StudioInput input, List<ColorSet> sets, int transColor, int[] pins = null, int[] groups = null) {
-         var fixedBins = ExistingBins(input);
+      private static GroupResult PackIntoExisting(StudioInput input, StudioExisting ex, List<ColorSet> sets, int transColor, int[] pins = null, int[] groups = null) {
+         var fixedBins = ExistingBins(input, ex);
          var assign = PackFixed(sets, fixedBins, RestartsFor(sets.Count), pins, keepOrder: pins != null, groups: groups);
          var usedBy = fixedBins.Select(_ => new HashSet<int>()).ToList();
          var restP = new List<ColorSet>(); var restS = new List<ColorSet>();
@@ -346,10 +346,14 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
          foreach (var u in us) foreach (var (c, n) in CountColors(u.Px)) weight[c] = (weight.TryGetValue(c, out var w) ? w : 0) + (long)n * u.Occ;
          var map = cols.ToDictionary(c => c, c => c);
          var reps = cols.OrderBy(c => c).ToList();
+         if (reps.Count > Math.Max(220, Cap * k)) {   // many shades: a quick first pass, so the pair search below stays fast
+            var quick = StudioReduce.Map(weight, Math.Max(220, Cap * k));
+            foreach (var (from, to) in quick) { map[from] = to; weight[to] += weight[from]; reps.Remove(from); }
+         }
          while (reps.Count > 1) {
             if (reps.Count <= Cap * k) {
                var msets = sets.Select(st => new ColorSet { Colors = st.Colors.Select(c => map[c]).Distinct().OrderBy(c => c).ToArray(), Weight = st.Weight }).ToList();
-               if (Pack(msets, Cap, 4).bins.Count <= k) break;
+               if (msets.All(m => m.Colors.Length <= Cap) && Pack(msets, Cap, 4).bins.Count <= k) break;
             }
             int bi = 0, bj = 1; double bd = double.PositiveInfinity;
             for (int i = 0; i < reps.Count; i++) for (int j = i + 1; j < reps.Count; j++) {
@@ -413,12 +417,12 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       }
 
       // add mode: existing palettes whose colours change, and the existing blocks that change with them
-      private static Dictionary<int, SlotChange> SlotChangesOf(StudioInput input, GroupResult gr) {
+      private static Dictionary<int, SlotChange> SlotChangesOf(StudioInput input, StudioExisting ex, GroupResult gr) {
          var output = new Dictionary<int, SlotChange>();
          foreach (var f in gr.Fixed) {
             if (!f.Usable || f.ReadOnly || f.Slot >= gr.Added.Count) continue;
             var changed = gr.Added[f.Slot].Where(a => f.Pal[a.idx] != a.color).Select(a => a.idx).ToList();
-            var blocks = input.Existing.BlocksUsing(f.Slot, changed);
+            var blocks = ex.BlocksUsing(f.Slot, changed);
             var (ob, ot) = f.Group == G.P ? input.Existing.Share.BlocksUsing(f.Slot, changed) : (0, 0);
             if (!f.Overwritten && blocks.Count == 0 && ob == 0) continue;
             output[f.Slot] = new SlotChange { Slot = f.Slot, Overwritten = f.Overwritten, ChangedIdx = changed, Blocks = blocks, OtherBlocks = ob, OtherTilesets = ot };
@@ -439,10 +443,10 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
          var decisions = input.Decisions;
          var subsByImg = CollectSubs(decisions);
          var ovf = new Dictionary<int, bool>();   // imageId -> split
-         var splitK = new Dictionary<int, int>(); // imageId -> palettes chosen by the user
+         var splitK = new Dictionary<int, (int n, int max)>(); // imageId -> palettes (and colours) chosen by the user
          foreach (var d in decisions) {
             if (d.Kind == DecisionKind.Overflow) ovf[d.ImageId] = d.Split;
-            if (d.Kind == DecisionKind.PalSplit) splitK[d.ImageId] = d.N;
+            if (d.Kind == DecisionKind.PalSplit) splitK[d.ImageId] = (d.N, d.Max);
          }
          var res = new StudioResult { Add = input.AddActive, PerTile = input.PerTile };
          var utiles = res.UTiles;
@@ -453,6 +457,11 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
             var target = img.Target;
             var q = img.GetQuant();
             var px = q.Px;
+            if (img.Skip.Count > 0) {   // blocks left out: no tiles, no colours
+               px = (int[])px.Clone();
+               foreach (var (bx, by) in img.Skip) for (int y = by * 16; y < by * 16 + 16 && y < q.H; y++) for (int x = bx * 16; x < bx * 16 + 16 && x < q.W; x++) px[y * q.W + x] = Transparent;
+               q = new StudioImage.Quant(q.W, q.H, px);
+            }
             if (subsByImg.TryGetValue(img.Id, out var sm) && sm.Count > 0) {
                px = (int[])px.Clone();
                for (int i = 0; i < px.Length; i++) if (sm.TryGetValue(px[i], out var t)) px[i] = t;
@@ -462,16 +471,38 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
             var lu = new List<UTile>(); var lk = new Dictionary<string, UTile>();
             var im = BuildImage(img, q, px, target, ovf, lu, lk);
             var decided = splitK.TryGetValue(img.Id, out var want);
-            var plan = PlanImage(img.Id, lu, decided ? want : (int?)null);
-            if (plan.Merges.Count > 0) {
-               var mm = plan.Merges.ToDictionary(m => m.from, m => m.to);
-               var px2 = (int[])px.Clone();
+            var auto = !decided && input.AutoReduce && im.Ncol > Cap;
+            if (auto) want = (1, Cap);
+            var plan = PlanImage(img.Id, lu, null);
+            plan.Colors = im.Ncol;   // counted before touching the tiles with more than 15 colours
+            if ((decided || auto) && want.n == 1 && im.Ncol > want.max) {
+               // one palette: the colours of the whole picture are reduced together, so no tile is left with more than 15
+               var weight = new Dictionary<int, long>();
+               foreach (var c in px) if (c != Transparent) weight[c] = weight.TryGetValue(c, out var n) ? n + 1 : 1;
+               Merge(StudioReduce.Map(weight, want.max), px);
+            } else if (decided && plan.Natural > want.n) {
+               // tiles with more than 15 colours first (reduced or split in 2 layers, as decided), then the whole picture
+               var px1 = px; var before = im; var splitTiles = ovf.TryGetValue(img.Id, out var sp) && sp;
+               if (im.Overflow.Count > 0 && !splitTiles) {
+                  px1 = (int[])px.Clone();
+                  foreach (var cell in im.Overflow) { var r = ReduceTile(cell.Orig).px; for (int i = 0; i < 64; i++) px1[(cell.Ty * 8 + (i >> 3)) * q.W + cell.Tx * 8 + (i & 7)] = r[i]; }
+               }
+               var limited = PlanImage(img.Id, lu, want.n);
+               Merge(limited.Merges.ToDictionary(m => m.from, m => m.to), px1);
+               if (!splitTiles) foreach (var cell in before.Overflow) {   // still tiles to decide on
+                  var c2 = im.Cells[cell.Ty * im.Tw + cell.Tx];
+                  c2.Ov = cell.Ov; c2.Err = cell.Err; c2.Orig = cell.Orig; c2.Ncol = cell.Ncol; im.Overflow.Add(c2);
+               }
+            }
+            void Merge(Dictionary<int, int> mm, int[] from) {
+               var px2 = (int[])from.Clone();
                for (int i = 0; i < px2.Length; i++) if (px2[i] != Transparent && mm.TryGetValue(px2[i], out var t)) { px2[i] = t; plan.MergedPx++; }
+               foreach (var (c, t) in mm) { plan.Merges.Add((c, t)); plan.MaxD = Math.Max(plan.MaxD, DE(c, t)); }
                lu = new List<UTile>(); lk = new Dictionary<string, UTile>();
                im = BuildImage(img, q, px2, target, ovf, lu, lk);
                plan.Parts = PlanImage(img.Id, lu, null).Parts;
             }
-            plan.Decided = decided; plan.Wanted = decided ? want : 0;
+            plan.Decided = decided || auto; plan.Auto = auto; plan.Wanted = plan.Decided ? want.n : 0; plan.Max = plan.Decided && want.n == 1 ? want.max : Cap;
             foreach (var p in plan.Parts) p.Pin = img.PartSlot.TryGetValue(p.Index, out var ps) ? ps : -1;
             int off = utiles.Count;
             foreach (var u in lu) { u.Id += off; utiles.Add(u); }
@@ -480,26 +511,29 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
             res.Imgs.Add(im);
          }
 
+         foreach (var im in res.Imgs) res.ById[im.Id] = im;
+
          // palettes: primary first, then secondary (which can reuse primary palettes)
          var firstKey = order.FirstOrDefault(i => i.Trans == TransMode.Color);
          res.TransColor = firstKey != null ? RgbToGba(firstKey.TransR, firstKey.TransG, firstKey.TransB) : 0x7C1F;
          if (res.Add) {
             // add mode: every palette lives in Groups[S] (bin = slot 0-12, then the "outside" ones); the primary group only holds tiles
             var tgt = input.Images.ToDictionary(i => i.Id, i => i.Target);
+            res.Free = input.Existing.Without(ReplacedBlocks(input, res));
             GroupResult gra;
             if (!input.PerTile) {
                var parts = res.Imgs.SelectMany(im => res.Plans[im.Id].Parts).ToList();
                var psets = parts.Select(p => new ColorSet { Colors = p.Colors, Weight = p.Weight, Us = p.Us }).ToList();
                var groups = parts.Select(p => tgt.TryGetValue(p.ImageId, out var t) ? t : G.S).ToArray();
                var pins = parts.Select((p, i) => groups[i] == G.P ? (p.Pin >= 0 && p.Pin < lim.PrimaryPals ? p.Pin : -1) : (p.Pin >= lim.PrimaryPals && p.Pin < lim.TotalPals ? p.Pin : -1)).ToArray();
-               gra = PackIntoExisting(input, psets, res.TransColor, pins, groups);
+               gra = PackIntoExisting(input, res.Free, psets, res.TransColor, pins, groups);
                for (int i = 0; i < parts.Count; i++) {
                   parts[i].Bin = parts[i].Us.Count > 0 ? parts[i].Us[0].Bin : null;
                   parts[i].PinFailed = pins[i] >= 0 && gra.Assign[i] != pins[i];
                }
             } else {
                var setsP = MkSets(utiles.Where(u => u.Group == G.P)); var setsS = MkSets(utiles.Where(u => u.Group == G.S));
-               gra = PackIntoExisting(input, setsP.Concat(setsS).ToList(), res.TransColor, null, setsP.Select(_ => G.P).Concat(setsS.Select(_ => G.S)).ToArray());
+               gra = PackIntoExisting(input, res.Free, setsP.Concat(setsS).ToList(), res.TransColor, null, setsP.Select(_ => G.P).Concat(setsS.Select(_ => G.S)).ToArray());
             }
             gra.Used = utiles.Any(u => u.Group == G.S);
             res.Groups[G.S] = gra;
@@ -531,7 +565,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
             gr.Pals = bins.Select(b => { var p = new int[16]; p[0] = res.TransColor; for (int i = 0; i < b.Length; i++) p[i + 1] = b[i]; return p; }).ToList();
             res.Groups[g] = gr;
          }
-         if (res.Add) res.SlotChanges = SlotChangesOf(input, res.Groups[G.S]);   // (palettes are final here)
+         if (res.Add) res.SlotChanges = SlotChangesOf(input, res.Free, res.Groups[G.S]);   // (palettes are final here)
 
          // final 4bpp tiles, deduplicated across palettes too
          var fkey = new[] { new Dictionary<string, (TileRef r, int f)>(), new Dictionary<string, (TileRef r, int f)>() };
@@ -554,7 +588,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
          }
          if (res.Add) {
             // existing tiles join the list (same numbers as in the ROM) and can be reused; for equal drawings a tile used by blocks wins
-            var ex = input.Existing;
+            var ex = res.Free;
             var unusedOf = new[] { input.AddPrimary ? new HashSet<int>(ex.UnusedPrimaryTiles()) : new HashSet<int>(), new HashSet<int>(ex.Groups[G.S].UnusedTiles) };
             var unused = unusedOf[G.S];
             foreach (var g in G.Both) {
@@ -600,7 +634,6 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
             foreach (var cell in im.Seq) foreach (var p in cell.Parts) ps[p.Bin] = p.Bin;
             im.PalsUsed = ps.Values.OrderBy(b => b.G).ThenBy(b => b.B).ToList();
          }
-         foreach (var im in res.Imgs) res.ById[im.Id] = im;
          res.Blocks = BuildBlocks(input, res);
          return res;
       }
@@ -616,21 +649,62 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       private static Entry EntryOf(Part p) => p == null ? Entry.Empty : new Entry { Tile = p.Tile, Flip = p.Flip, Bin = p.Bin };
       public static Cell[] BlockCells(ImgResult im, int bx, int by) => Enumerable.Range(0, 4).Select(s => im.Cells[(by * 2 + (s >> 1)) * im.Tw + bx * 2 + (s & 1)]).ToArray();
 
-      // background: a block of an image, or (add mode) an existing block of the blockset (entries copied as they are)
+      /// <summary> Can the graphics of this tileset have that existing block as a background? </summary>
+      public static bool CanUseExisting(StudioInput input, BgRef r, int target) {
+         if (input.Existing == null) return false;
+         if (!input.AddActive) {   // new tileset: only the primary, when it stays as it is
+            if (r.Group != G.P || input.Images.Any(i => i.Target == G.P)) return false;
+         } else if (r.Group == G.S && target == G.P) return false;   // a secondary block doesn't exist in the other maps
+         var blocks = input.Existing.Groups[r.Group].Blocks;
+         if (r.Slot < 0 || r.Slot >= blocks.Count || blocks[r.Slot].Empty) return false;
+         return input.AddActive || ExBgWords(input.Existing, r).All(w => (w & 0x3FF) < input.Limits.PrimaryTiles && (w >> 12) < input.Limits.PrimaryPals);
+      }
+
+      /// <summary> The layer of an existing block that has the drawing: normally the lower one for a background, the upper one for something to put on top. </summary>
+      public static int[] ExBgWords(StudioExisting ex, BgRef r) {
+         var words = ex.Groups[r.Group].Blocks[r.Slot].Words;
+         bool Blank(int first) => Enumerable.Range(first, 4).All(k => ex.Tile(words[k] & 0x3FF) is not byte[] t || t.All(p => p == 0));
+         var off = r.Top ? (Blank(4) ? 0 : 4) : (Blank(0) ? 4 : 0);
+         return words.Skip(off).Take(4).ToArray();
+      }
+
+      // background: a block of an image, or an existing block of the blockset (entries copied as they are)
       private static Entry[] BgOf(StudioInput input, StudioResult res, StudioImage img) {
          var r = img.Bg; if (r == null) return null;
          if (r.Existing) {
-            if (!input.AddActive) return null;
-            if (r.Group == G.S && img.Target == G.P) return null;   // a secondary block doesn't exist in the other maps
-            var blocks = input.Existing.Groups[r.Group].Blocks;
-            if (r.Slot >= blocks.Count || blocks[r.Slot].Empty) return null;
-            return blocks[r.Slot].Words.Take(4).Select(w => new Entry { Raw = w }).ToArray();
+            if (!CanUseExisting(input, r, img.Target)) return null;
+            return ExBgWords(input.Existing, r).Select(w => new Entry { Raw = w }).ToArray();
          }
          if (!res.ById.TryGetValue(r.ImageId, out var b)) return null;
          var imgTarget = img.Target;
          var bTarget = b.Img.Target;
          if (!(bTarget == G.P || bTarget == imgTarget) || r.Bx >= b.Tw / 2 || r.By >= b.Th / 2) return null;
          return BlockCells(b, r.Bx, r.By).Select(c => EntryOf(c.Parts.FirstOrDefault())).ToArray();
+      }
+
+      /// <summary> A block of the picture that will exist in the blockset: not left out, and with something to draw. </summary>
+      private static bool IsExported(StudioImage img, Cell[] cells, int bx, int by, bool hasBg) =>
+         !img.Skip.Contains((bx, by)) && (cells.Any(c => !c.Empty) || (hasBg && img.Bg?.Top != true));
+
+      /// <summary> Add mode: existing blocks the user chose to replace. The ones used as a background are left out (the new blocks draw with their tiles). </summary>
+      private static HashSet<(int g, int b)> ReplacedBlocks(StudioInput input, StudioResult res) {
+         var set = new HashSet<(int g, int b)>();
+         var ex = input.Existing; var lim = input.Limits;
+         foreach (var im in res.Imgs) {
+            var img = im.Img; int g = img.Target, bw = im.Tw / 2, bh = im.Th / 2;
+            bool hasBg = BgOf(input, res, img) != null;
+            void Take(int bx, int by, int slot) {
+               if (slot < 0 || slot >= ex.Groups[g].Blocks.Count || ex.Groups[g].Blocks[slot].Empty) return;
+               if (IsExported(img, BlockCells(im, bx, by), bx, by, hasBg)) set.Add((g, slot));
+            }
+            if (input.PlaceMode == PlaceMode.Manual) {
+               foreach (var ((bx, by), slot) in img.Manual) if (bx < bw && by < bh && slot < lim.MaxBlocks(g)) Take(bx, by, slot);
+            } else if (input.PlaceMode == PlaceMode.Rect && img.Place != null && img.Place.Overwrite && img.Place.Slot % 8 + bw <= 8) {
+               for (int by = 0; by < bh; by++) for (int bx = 0; bx < bw; bx++) Take(bx, by, img.Place.Slot + by * 8 + bx);
+            }
+         }
+         foreach (var img in input.Images) if (img.Bg != null && img.Bg.Existing) set.Remove((img.Bg.Group, img.Bg.Slot));
+         return set;
       }
 
       private static BlocksResult BuildBlocks(StudioInput input, StudioResult res) {
@@ -651,11 +725,12 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
                   var cells = BlockCells(im, bx, by);
                   var mode = modes.TryGetValue((bx, by), out var md) ? md : BlockMode.Bottom;
                   bool hasSplit = cells.Any(c => c.Parts.Count > 1), hasTr = cells.Any(c => c.Empty || c.Orig.Contains(Transparent));
-                  if (cells.All(c => c.Empty) && bg == null) { if (shape) output.Out[g].Add(emptyBlock); continue; }
+                  if (!IsExported(im.Img, cells, bx, by, bg != null)) { if (shape) output.Out[g].Add(emptyBlock); continue; }
                   Entry[] P0() => cells.Select(c => EntryOf(c.Parts.Count > 0 ? c.Parts[0] : null)).ToArray();
                   Entry[] P1() => cells.Select(c => EntryOf(c.Parts.Count > 1 ? c.Parts[1] : null)).ToArray();
                   Entry[] bottom, top; uint attr = 0; string conflict = null; bool usesBg = false;
-                  if (hasSplit) { bottom = P0(); top = P1(); attr = lim.CoveredAttr; if (mode == BlockMode.Top) conflict = "top"; else if (bg != null && hasTr) conflict = "bg"; }
+                  if (hasSplit) { bottom = P0(); top = P1(); attr = lim.CoveredAttr; if (mode == BlockMode.Top) conflict = "top"; else if (bg != null && (hasTr || im.Img.Bg.Top)) conflict = "bg"; }
+                  else if (bg != null && im.Img.Bg.Top) { bottom = P0(); top = bg; attr = mode == BlockMode.Top ? 0 : lim.CoveredAttr; usesBg = true; }   // something put over the picture
                   else if (bg != null && hasTr) { bottom = bg; top = P0(); attr = mode == BlockMode.Top ? 0 : lim.CoveredAttr; usesBg = true; }
                   else if (mode == BlockMode.Top) { bottom = bg ?? E4; top = P0(); usesBg = bg != null; }
                   else { bottom = P0(); top = E4; }
@@ -682,20 +757,38 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
          return output;
       }
 
+      /// <summary> Is this place of the blockset taken? Primary: also if it draws nothing but some map of the ones sharing it places it. </summary>
+      public static bool IsOccupied(StudioExisting ex, int g, int s) => g == G.P ? !ex.PrimaryBlockFree(s) : s < ex.Groups[g].Blocks.Count && !ex.Groups[g].Blocks[s].Empty;
+
       // add mode: which slot of the blockset (primary or secondary) gets each new block
       private static Placement PlaceBlocks(StudioInput input, List<ImgResult> imgs, int g) {
          var ex = input.Existing;
          var exB = ex.Groups[g].Blocks;
          int N = exB.Count, MAX = input.Limits.MaxBlocks(g);
          // primary: free only if it draws nothing and no map of the ones sharing it places it
-         bool Occupied(int s) => g == G.P ? !ex.PrimaryBlockFree(s) : s < N && !exB[s].Empty;
+         bool Occupied(int s) => IsOccupied(ex, g, s);
          var pl = new Placement { N = N, Group = g };
          var keys = new Dictionary<string, int>();
+         var rest = new List<(ImgResult im, int i)>();   // block by block: the ones without a place yet
          foreach (var im in imgs) {
             var list = new List<int>();
             for (int i = 0; i < im.Blocks.Length; i++) if (im.Blocks[i] != null) list.Add(i);
             im.Anchor = null;
             if (list.Count == 0) continue;
+            if (input.PlaceMode == PlaceMode.Manual) {   // block by block: every slot was chosen by the user, taken ones included
+               foreach (var i in list) {
+                  if (!im.Img.Manual.TryGetValue((i % im.Bw, i / im.Bw), out var s)) { rest.Add((im, i)); continue; }
+                  if (s < 0 || s >= MAX) { pl.Conflicts.Add(new PlaceConflict(im, i, s, "fuori", null)); continue; }
+                  var key = im.Blocks[i].Content.Key;
+                  if (pl.Taken.TryGetValue(s, out var other)) {
+                     if (other.im.Blocks[other.i].Content.Key == key) im.Blocks[i].Ref = new TileRef(g, s);   // two equal blocks can share a place
+                     else pl.Conflicts.Add(new PlaceConflict(im, i, s, "altro", other.im));
+                     continue;
+                  }
+                  pl.Taken[s] = (im, i); im.Blocks[i].Ref = new TileRef(g, s); keys.TryAdd(key, s);
+               }
+               continue;
+            }
             var place = im.Img.Place;
             var rect = !input.FillPlacement && im.Bw <= 8;
             int Target(int a, int i) => a + i / im.Bw * 8 + i % im.Bw;
@@ -724,6 +817,11 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
                }
                if (miss > 0) pl.Unplaced.Add(new Unplaced(im, miss, "spazio"));
             }
+         }
+         foreach (var group in rest.GroupBy(x => x.im)) {   // a block equal to one already placed needs no place of its own
+            int left = 0;
+            foreach (var (im, i) in group) if (keys.TryGetValue(im.Blocks[i].Content.Key, out var s)) im.Blocks[i].Ref = new TileRef(g, s); else left++;
+            if (left > 0) pl.Unplaced.Add(new Unplaced(group.Key, left, "mano"));
          }
          pl.Overwrite = pl.Taken.Keys.Count(Occupied);
          pl.Added = pl.Taken.Count - pl.Overwrite;

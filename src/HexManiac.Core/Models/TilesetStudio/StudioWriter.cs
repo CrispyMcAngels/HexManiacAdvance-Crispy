@@ -79,6 +79,13 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
          bool Changes(int g) => StudioEngine.Stats(input, res, g) is var st && (st.Tiles > 0 || st.Blocks > 0 || st.Overwrite > 0 || st.Colors > 0 || res.SlotChanges.Values.Any(c => c.Slot >= lim.FirstSlot(g) && c.Slot < lim.FirstSlot(g) + lim.MaxPals(g)));
          var plan = new List<(int g, bool copy)>();
          var texts = new Dictionary<int, string>();
+         // existing blocks replaced by the new ones, and where the maps use them
+         string ReplacedText(int g, string tail) {
+            var slots = res.Blocks.Places[g]?.Taken.Keys.Where(s => StudioEngine.IsOccupied(ex, g, s)).ToList() ?? new List<int>();
+            if (slots.Count == 0) return "";
+            var used = slots.Select(s => ex.BlockUsage(g, s)).Where(u => u.cells > 0).ToList();
+            return $" Blocchi sostituiti: {slots.Count}" + (used.Count == 0 ? " (nessuna mappa li usa)." : $" ({used.Count} sono usati nelle mappe, in {used.Sum(u => u.cells)} caselle{tail}).");
+         }
          foreach (var g in new[] { G.P, G.S }) {
             if (!Changes(g)) continue;
             var raw = ex.Raw[g];
@@ -110,9 +117,11 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
                options = new[] { Option(1, $"Aggiungi alla mappa {bank}.{map}", $"Tileset {label}", $"Aggiunge la nuova grafica al tileset {label} di questa mappa."), cancel };
                prompt = $"Aggiungere la nuova grafica al tileset {label} della mappa {bank}.{map}?" + overText;
             }
+            prompt += ReplacedText(g, "");
             var choice = fs.ShowOptions(Title, prompt, null, options);
             if (choice != 0 && choice != 1) return Cancelled();
             if (choice == 0) texts[g] = overCopyText;
+            texts[g] += ReplacedText(g, choice == 0 ? $", ma cambia solo la mappa {bank}.{map}" : "");
             plan.Add((g, choice == 0));
          }
          if (plan.Count == 0) return Cancelled();
@@ -157,8 +166,10 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
             var attrs = new byte[nb * lim.AttrBytes]; Array.Copy(raw.Attrs, attrs, raw.Attrs.Length);
             if (pl != null) foreach (var (slot, t) in pl.Taken) {
                var c = t.im.Blocks[t.i].Content;
+               var attr = c.Attr;
+               if (input.KeepBehavior && slot < raw.BlockCount && StudioEngine.IsOccupied(ex, g, slot)) attr |= ex.Groups[g].Blocks[slot].Attr & ~lim.LayerBits;   // still grass, water, a door...
                for (int j = 0; j < 8; j++) { blocks[slot * 16 + j * 2] = (byte)c.Words[j]; blocks[slot * 16 + j * 2 + 1] = (byte)(c.Words[j] >> 8); }
-               for (int b = 0; b < lim.AttrBytes; b++) attrs[slot * lim.AttrBytes + b] = (byte)(c.Attr >> (8 * b));
+               for (int b = 0; b < lim.AttrBytes; b++) attrs[slot * lim.AttrBytes + b] = (byte)(attr >> (8 * b));
             }
             pendings.Add(new Pending { Blockset = bs, Compressed = raw.Compressed, Tiles = tiles, Pal = pal, Blocks = blocks, Attrs = attrs });
             var users = g == G.P ? Math.Max(raw.Users, ex.Share.Layouts) : raw.Users;

@@ -102,6 +102,35 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       private Func<PrimaryShare> shareLoader;
       private PrimaryShare share;
       private readonly object shareLock = new();
+      private Func<int, Dictionary<int, (int cells, int maps)>> usageLoader;
+      private readonly Dictionary<int, (int cells, int maps)>[] usage = new Dictionary<int, (int, int)>[2];
+
+      /// <summary> Tiles the tileset animations write to: no block may be using them, yet they are never free. </summary>
+      public HashSet<int> AnimatedTiles = new();
+      public bool[] UnreadAnims = new bool[2];   // per tileset: it has an animation this tool can't read
+
+      /// <summary> How many map cells (and in how many layouts) use each block of a tileset, in every map sharing it. </summary>
+      public (int cells, int maps) BlockUsage(int g, int slot) {
+         lock (shareLock) {
+            if (usage[g] == null) { try { usage[g] = usageLoader?.Invoke(g) ?? new(); } catch { usage[g] = new(); } }
+            return usage[g].TryGetValue(slot, out var u) ? u : (0, 0);
+         }
+      }
+
+      /// <summary> The same tilesets as if these blocks didn't exist: the tiles and colours only they use become free. </summary>
+      public StudioExisting Without(ICollection<(int g, int b)> blocks) {
+         if (blocks == null || blocks.Count == 0) return this;
+         var key = string.Join(",", blocks.OrderBy(x => x.g).ThenBy(x => x.b).Select(x => x.g + "." + x.b));
+         lock (withoutCache) {
+            if (withoutCache.TryGetValue(key, out var known)) return known;
+            var copy = (StudioExisting)MemberwiseClone();
+            copy.Groups = new ExGroupInfo[] { new(), new() };
+            copy.Analyze(new HashSet<(int, int)>(blocks));
+            if (withoutCache.Count > 40) withoutCache.Clear();
+            return withoutCache[key] = copy;
+         }
+      }
+      private readonly Dictionary<string, StudioExisting> withoutCache = new();
 
       /// <summary> How the primary is shared with the other maps (computed the first time it's needed). </summary>
       public PrimaryShare Share {
@@ -143,7 +172,16 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
          ex.TilesS = Unpack(ex.Raw[G.S].Tiles);
          ex.PalsP = Colors(ex.Raw[G.P].Pal);
          ex.PalsS = Colors(ex.Raw[G.S].Pal);
+         try {
+            var rom = AnimRom.Find(model);
+            foreach (var g in G.Both) {
+               var anims = TilesetAnimReader.Read(model, layout, g, lim, rom);
+               ex.UnreadAnims[g] = anims.Engine == AnimEngine.Unknown;
+               foreach (var a in anims.Anims) for (int i = 0; i < a.TileCount; i++) ex.AnimatedTiles.Add(a.FirstTile + i);
+            }
+         } catch { ex.UnreadAnims = new[] { true, true }; }
          ex.Analyze();
+         ex.usageLoader = g => ReadUsage(model, ex, lim, g);
          ex.shareLoader = () => ReadShare(model, ex, lim);
          ulong h = 0xCBF29CE484222325;
          foreach (var raw in ex.Raw) {
@@ -221,6 +259,31 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
             }
          }
          return list;
+      }
+
+      private static Dictionary<int, (int cells, int maps)> ReadUsage(IDataModel model, StudioExisting ex, StudioLimits lim, int g) {
+         var result = new Dictionary<int, (int cells, int maps)>();
+         var field = g == G.P ? Format.PrimaryBlockset : Format.SecondaryBlockset;
+         int first = lim.BlockBase(g), last = first + lim.MaxBlocks(g);
+         foreach (var layout in AllLayouts(model)) {
+            try { if (layout.GetAddress(field) != ex.Raw[g].StructAddress) continue; } catch { continue; }
+            var here = new Dictionary<int, int>();
+            void Count(int start, int n) {
+               if (start < 0 || n <= 0 || start + n * 2 > model.Count) return;
+               for (int i = 0; i < n; i++) {
+                  var b = model.ReadMultiByteValue(start + i * 2, 2) & 0x3FF;
+                  if (b >= first && b < last) here[b - first] = here.TryGetValue(b - first, out var c) ? c + 1 : 1;
+               }
+            }
+            try { Count(layout.GetAddress(Format.BlockMap), layout.GetValue("width") * layout.GetValue("height")); } catch { }
+            try {
+               int bw = 2, bh = 2;
+               if (lim.AttrBytes == 4) { bw = layout.GetValue(Format.BorderWidth); bh = layout.GetValue(Format.BorderHeight); }
+               if (bw * bh <= 1024) Count(layout.GetAddress(Format.BorderBlock), bw * bh);
+            } catch { }
+            foreach (var (b, c) in here) result[b] = result.TryGetValue(b, out var u) ? (u.cells + c, u.maps + 1) : (c, 1);
+         }
+         return result;
       }
 
       private static PrimaryShare ReadShare(IDataModel model, StudioExisting ex, StudioLimits lim) {
@@ -311,7 +374,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
          var result = new List<int>();
          if (!Share.Valid) return result;
          for (int k = 1; k < TilesP.Length; k++)
-            if (!Groups[G.P].TileUse.ContainsKey(k) && !Groups[G.S].TileUse.ContainsKey(k) && !Share.Tiles.Contains(k)) result.Add(k);
+            if (!Groups[G.P].TileUse.ContainsKey(k) && !Groups[G.S].TileUse.ContainsKey(k) && !Share.Tiles.Contains(k) && !AnimatedTiles.Contains(k)) result.Add(k);
          return result;
       }
 
@@ -350,13 +413,14 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       }
 
       // which colours / tiles the blocks really use (port of analyzeExisting)
-      private void Analyze() {
+      private void Analyze(HashSet<(int g, int b)> without = null) {
          foreach (var g in G.Both) {
             var raw = Raw[g];
             var gi = Groups[g] = new ExGroupInfo { NTiles = TilesOf(g).Length };
             if (!raw.Valid) continue;
             for (int i = 0; i < raw.BlockCount; i++) {
                var words = new int[8];
+               if (without != null && without.Contains((g, i))) { gi.Blocks.Add(new ExBlock { Words = words, Empty = true }); continue; }
                for (int j = 0; j < 8; j++) words[j] = raw.Blocks[i * 16 + j * 2] | (raw.Blocks[i * 16 + j * 2 + 1] << 8);
                bool empty = true, unknown = false;
                var palIdx = new Dictionary<int, int>();
@@ -388,7 +452,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
          if (Raw[G.S].Valid) {
             for (int k = 0; k < TilesS.Length; k++) {
                var n = Limits.PrimaryTiles + k;
-               if (!gs.TileUse.ContainsKey(n) && !Groups[G.P].TileUse.ContainsKey(n)) gs.UnusedTiles.Add(k);
+               if (!gs.TileUse.ContainsKey(n) && !Groups[G.P].TileUse.ContainsKey(n) && !AnimatedTiles.Contains(n)) gs.UnusedTiles.Add(k);
             }
          }
       }

@@ -22,6 +22,8 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       public int AttrBytes { get; init; }
       public uint CoveredAttr { get; init; }
       public uint LayerMask { get; init; }
+      public uint LayerBits => AttrBytes == 4 ? 0xF0000000 : 0xF000;        // everything that says which layers cover the player
+      public uint BehaviorBits => AttrBytes == 4 ? 0x1FFu : 0xFFu;          // grass, water, door...
 
       public int MaxTiles(int g) => g == G.P ? PrimaryTiles : SecondaryTiles;
       public int MaxBlocks(int g) => g == G.P ? PrimaryBlocks : SecondaryBlocks;
@@ -45,7 +47,10 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
    public enum OverflowMode { None, Auto, Reduce, Split }
 
    /// <summary> Background of an image: one of its own (or another image's) blocks, or an existing block of a blockset (Group: primary or secondary). </summary>
-   public record BgRef(bool Existing, int Slot, int ImageId, int Bx, int By, int Group = G.S);
+   public record BgRef(bool Existing, int Slot, int ImageId, int Bx, int By, int Group = G.S, bool Top = false);   // Top: it goes on the upper layer, over the picture
+
+   /// <summary> Add mode, where the new blocks go: each picture as a rectangle, the first free slots, or block by block where the user wants. </summary>
+   public enum PlaceMode { Rect, Fill, Manual }
 
    public class PlaceRef {
       public int Slot { get; set; }
@@ -68,6 +73,8 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       public BgRef Bg { get; set; }
       public PlaceRef Place { get; set; }
       public Dictionary<int, int> PartSlot { get; set; } = new();   // palette part -> slot chosen by the user
+      public Dictionary<(int bx, int by), int> Manual { get; set; } = new();   // block by block placement: block of the picture -> slot of the blockset
+      public HashSet<(int bx, int by)> Skip { get; set; } = new();             // blocks of the picture the user doesn't want to import
       public int Version { get; set; }                               // bumped by the pixel editor
 
       // quantized pixels (GBA colours, padded to multiples of 16), cached per transparency setting
@@ -99,7 +106,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
          return new StudioImage {
             Id = Id, Name = Name, W = W, H = H, Rgba = Rgba, Target = Target,
             Trans = Trans, TransR = TransR, TransG = TransG, TransB = TransB,
-            BlockModes = new(BlockModes), Bg = Bg, Place = Place?.Clone(), PartSlot = new(PartSlot), Version = Version,
+            BlockModes = new(BlockModes), Bg = Bg, Place = Place?.Clone(), PartSlot = new(PartSlot), Manual = new(Manual), Skip = new(Skip), Version = Version,
             quant = quant, quantKey = quantKey,
          };
       }
@@ -121,6 +128,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       public List<ColorSub> Subs { get; init; }
       public string Label { get; init; }
       public int N { get; init; }      // PalSplit: palettes for the image
+      public int Max { get; init; } = StudioColor.Cap;   // PalSplit with one palette: how many colours it may use
       public int Slot { get; init; }   // Overwrite: palette slot whose colours may be replaced
    }
 
@@ -194,6 +202,8 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       public int Natural;                   // palettes needed without changing colours
       public bool Decided;                  // the user chose the number of palettes
       public int Wanted;                    // the number the user chose
+      public int Max = StudioColor.Cap;     // one palette: how many colours it may use
+      public bool Auto;                     // reduced to one palette by the "reduce by itself" option, not by an explicit choice
       public List<(int from, int to)> Merges = new();   // colours merged to fit in fewer palettes
       public double MaxD;
       public int MergedPx;
@@ -310,6 +320,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       public BlocksResult Blocks;
       public bool Add;
       public bool PerTile;
+      public StudioExisting Free;   // add mode: the existing tilesets without the blocks being replaced (their tiles and colours are free)
       public Dictionary<int, ImgPalPlan> Plans = new();
       public Dictionary<int, SlotChange> SlotChanges = new();
       public IEnumerable<ImgPart> Parts => Plans.Values.SelectMany(p => p.Parts);
@@ -321,7 +332,10 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
       public List<Decision> Decisions = new();
       public bool AddMode;
       public bool ShapeLayout;        // new tileset: keep each image's shape in the blockset (rows of 8)
-      public bool FillPlacement;      // add mode: fill the first free blocks instead of keeping rectangles
+      public PlaceMode PlaceMode;     // add mode: rectangles, first free blocks, or block by block
+      public bool FillPlacement { get => PlaceMode == PlaceMode.Fill; set => PlaceMode = value ? PlaceMode.Fill : PlaceMode.Rect; }
+      public bool KeepBehavior = true;   // add mode: a block put over an existing one keeps its behaviour (grass, water, door...)
+      public bool AutoReduce;         // a picture with more than 15 colours is reduced to 15 by itself (the user can still split it)
       public bool PerTile;            // old method: every 8x8 tile packed on its own (palettes shared across images)
       public StudioExisting Existing; // required in add mode
       public StudioLimits Limits = StudioLimits.FRLG;
@@ -332,7 +346,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
 
       public StudioInput With(IEnumerable<Decision> decisions) => new() {
          Images = Images, Decisions = decisions.ToList(), AddMode = AddMode, ShapeLayout = ShapeLayout,
-         FillPlacement = FillPlacement, PerTile = PerTile, Existing = Existing, Limits = Limits,
+         PlaceMode = PlaceMode, KeepBehavior = KeepBehavior, AutoReduce = AutoReduce, PerTile = PerTile, Existing = Existing, Limits = Limits,
       };
 
       /// <summary> Same input with one image's palette part pinned to a slot (for trial runs). </summary>
@@ -349,7 +363,7 @@ namespace HavenSoft.HexManiac.Core.Models.TilesetStudio {
 
       public StudioInput Snapshot() => new() {
          Images = Images.Select(i => i.Snapshot()).ToList(), Decisions = Decisions.ToList(), AddMode = AddMode,
-         ShapeLayout = ShapeLayout, FillPlacement = FillPlacement, PerTile = PerTile, Existing = Existing, Limits = Limits,
+         ShapeLayout = ShapeLayout, PlaceMode = PlaceMode, KeepBehavior = KeepBehavior, AutoReduce = AutoReduce, PerTile = PerTile, Existing = Existing, Limits = Limits,
       };
    }
 }

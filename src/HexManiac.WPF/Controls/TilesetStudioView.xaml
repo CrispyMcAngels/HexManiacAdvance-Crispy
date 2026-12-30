@@ -94,7 +94,7 @@
                   <TextBlock Text="{Binding StatusText}" Margin="0,2,0,0" FontSize="11" TextWrapping="Wrap" Visibility="{Binding StatusText, Converter={StaticResource NullToVisibility}}">
                      <TextBlock.Style>
                         <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                           <Setter Property="Foreground" Value="{DynamicResource Text2}"/>
+                           <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
                            <Style.Triggers>
                               <DataTrigger Binding="{Binding StatusIsError}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Error}"/></DataTrigger>
                            </Style.Triggers>
@@ -127,6 +127,36 @@
                              ToolTip="Ricarica le immagini e le decisioni dell'ultima volta che hai premuto il pulsante di scrittura."/>
                   </StackPanel>
                   <TextBlock Style="{StaticResource Faint}" Margin="0,4,0,0" Text="Lati multipli di 8 px (meglio di 16). La trasparenza viene dal canale alpha o da un colore chiave."/>
+
+                  <CheckBox Margin="0,6,0,0" IsChecked="{Binding AutoReduce}"
+                            ToolTip="Le immagini con più di 15 colori vengono ridotte da sole a una palette da 15, unendo i colori più simili. Nei Consigli vedi prima e dopo, e puoi tenere più colori. Se lo togli, ti chiedo ogni volta cosa fare.">
+                     <TextBlock Text="Riduci da solo a 15 colori (1 palette per immagine)" FontSize="11.5" TextWrapping="Wrap"/>
+                  </CheckBox>
+
+                  <Border Margin="0,8,0,0" Padding="6" BorderThickness="1" CornerRadius="3" BorderBrush="{DynamicResource Backlight}">
+                     <StackPanel>
+                        <TextBlock Text="Sfondo comune a tutti i blocchi" FontWeight="SemiBold" FontSize="11.5"/>
+                        <DockPanel Margin="0,4,0,0">
+                           <Border DockPanel.Dock="Left" Width="50" Height="50" Margin="0,0,6,0" BorderThickness="1" BorderBrush="{DynamicResource Secondary}" VerticalAlignment="Top">
+                              <local:StudioCanvas Bitmap="{Binding CommonBgPreview}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                           </Border>
+                           <StackPanel>
+                              <TextBlock Text="{Binding CommonBgLabel}" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
+                              <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                                 <TextBlock Text="Layer:" FontSize="11" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                 <RadioButton Style="{StaticResource Seg}" GroupName="StudioCommonBg" IsChecked="{Binding CommonBgBottom}" ToolTip="Lo sfondo va sul layer inferiore, il disegno importato su quello superiore"><TextBlock Text="▼ Inferiore" FontSize="11"/></RadioButton>
+                                 <RadioButton Style="{StaticResource Seg}" GroupName="StudioCommonBg" IsChecked="{Binding CommonBgTop}" ToolTip="Lo sfondo va sul layer superiore, sopra il disegno importato (neve, ombre, erba alta)"><TextBlock Text="▲ Superiore" FontSize="11"/></RadioButton>
+                              </StackPanel>
+                           </StackPanel>
+                        </DockPanel>
+                        <WrapPanel Margin="0,4,0,0">
+                           <Button Style="{StaticResource Small}" Margin="0,0,4,2" Content="Scegli dal blockset…" Command="{Binding CommonBgPickCommand}" ToolTip="Apre i blocchi del tileset: clicca quello da usare come sfondo"/>
+                           <Button Style="{StaticResource Small}" Margin="0,0,4,2" Content="Usa quello scelto nella mappa" Command="{Binding CommonBgFromMapCommand}" ToolTip="Il blocco selezionato nella tavolozza dei blocchi dell'editor della mappa"/>
+                           <Button Style="{StaticResource Small}" Margin="0,0,0,2" Content="Togli" Command="{Binding CommonBgClearCommand}" Visibility="{Binding HasCommonBg, Converter={StaticResource BoolToVisibility}}"/>
+                        </WrapPanel>
+                        <TextBlock Text="{Binding CommonBgNote}" Style="{StaticResource Faint}" Margin="0,2,0,0"/>
+                     </StackPanel>
+                  </Border>
 
                   <TextBlock Style="{StaticResource Head}" Text="Immagini" Visibility="{Binding HasImages, Converter={StaticResource BoolToVisibility}}"/>
                   <ItemsControl ItemsSource="{Binding ImageCards}">
@@ -188,6 +218,10 @@
                                           </Style>
                                        </TextBlock.Style>
                                     </TextBlock>
+                                    <DockPanel Margin="0,2,0,0" Visibility="{Binding HasColorOptions, Converter={StaticResource BoolToVisibility}}">
+                                       <TextBlock Text="Colori:" FontSize="11" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                       <ComboBox FontSize="11" ItemsSource="{Binding ColorOptions}" SelectedItem="{Binding SelectedColor}" ToolTip="Quanti colori e quante palette può usare questa immagine"/>
+                                    </DockPanel>
                                     <ItemsControl ItemsSource="{Binding Parts}" Visibility="{Binding HasParts, Converter={StaticResource BoolToVisibility}}">
                                        <ItemsControl.ItemTemplate>
                                           <DataTemplate>
@@ -317,6 +351,7 @@
                         <StackPanel Orientation="Horizontal" Margin="0,0,12,4">
                            <RadioButton Style="{StaticResource Seg}" GroupName="StudioView" IsChecked="{Binding ViewResult}" ToolTip="Come verrà nel gioco (colori GBA, palette scelte)"><TextBlock Text="Risultato"/></RadioButton>
                            <RadioButton Style="{StaticResource Seg}" GroupName="StudioView" IsChecked="{Binding ViewOrig}" ToolTip="L'immagine originale"><TextBlock Text="Originale"/></RadioButton>
+                           <RadioButton Style="{StaticResource Seg}" GroupName="StudioView" IsChecked="{Binding ViewCompare}" ToolTip="Originale e risultato, uno accanto all'altro"><TextBlock Text="Prima / dopo"/></RadioButton>
                            <RadioButton Style="{StaticResource Seg}" GroupName="StudioView" IsChecked="{Binding ViewMap}" ToolTip="Quale palette usa ogni tile 8×8"><TextBlock Text="Mappa palette"/></RadioButton>
                            <RadioButton Style="{StaticResource Seg}" GroupName="StudioView" IsChecked="{Binding ViewDiff}" ToolTip="I pixel cambiati rispetto all'originale"><TextBlock Text="Differenze"/></RadioButton>
                            <RadioButton Style="{StaticResource Seg}" GroupName="StudioView" IsChecked="{Binding ViewBlocks}" ToolTip="I blocchi 16×16: numero, sotto/sopra il giocatore, sfondo"><TextBlock Text="Blocchi"/></RadioButton>
@@ -335,10 +370,15 @@
                            <RadioButton Style="{StaticResource Seg}" GroupName="StudioBrush" IsChecked="{Binding BrushBottom}" ToolTip="Dipingi i blocchi che stanno sotto il giocatore"><TextBlock Text="▼ Sotto" FontSize="11"/></RadioButton>
                            <RadioButton Style="{StaticResource Seg}" GroupName="StudioBrush" IsChecked="{Binding BrushTop}" ToolTip="Dipingi i blocchi che coprono il giocatore (cime degli alberi, tetti)"><TextBlock Text="▲ Sopra" FontSize="11"/></RadioButton>
                            <RadioButton Style="{StaticResource Seg}" GroupName="StudioBrush" IsChecked="{Binding BrushStar}" ToolTip="Segna un blocco da usare come sfondo per le parti trasparenti"><TextBlock Text="★ Sfondo" FontSize="11"/></RadioButton>
+                           <RadioButton Style="{StaticResource Seg}" GroupName="StudioBrush" IsChecked="{Binding BrushSkip}" ToolTip="Lascia fuori dei blocchi dell'immagine: non verranno importati"><TextBlock Text="✕ Non importare" FontSize="11"/></RadioButton>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,12,4" Visibility="{Binding ShowBgSelect, Converter={StaticResource BoolToVisibility}}">
-                           <TextBlock Text="Sfondo sotto le parti trasparenti:" FontSize="11" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                           <TextBlock Text="Sfondo di questa immagine:" FontSize="11" VerticalAlignment="Center" Margin="0,0,4,0"/>
                            <ComboBox MinWidth="140" FontSize="11" ItemsSource="{Binding BgOptions}" SelectedItem="{Binding SelectedBgOption}"/>
+                           <StackPanel Orientation="Horizontal" Margin="4,0,0,0" Visibility="{Binding ShowBgLayer, Converter={StaticResource BoolToVisibility}}">
+                              <RadioButton Style="{StaticResource Seg}" GroupName="StudioImgBg" IsChecked="{Binding ImgBgBottom}" ToolTip="Sfondo sul layer inferiore, sotto il disegno"><TextBlock Text="▼ Inferiore" FontSize="11"/></RadioButton>
+                              <RadioButton Style="{StaticResource Seg}" GroupName="StudioImgBg" IsChecked="{Binding ImgBgTop}" ToolTip="Sfondo sul layer superiore, sopra il disegno"><TextBlock Text="▲ Superiore" FontSize="11"/></RadioButton>
+                           </StackPanel>
                         </StackPanel>
                         <CheckBox Margin="0,0,12,4" VerticalAlignment="Center" IsChecked="{Binding ShapeLayout}" Visibility="{Binding ShowShapeLayout, Converter={StaticResource BoolToVisibility}}"
                                   ToolTip="Nel blockset ogni immagine mantiene la sua forma (righe da 8 blocchi), anche a costo di blocchi doppi o vuoti.">
@@ -666,21 +706,44 @@
                            <RadioButton Style="{StaticResource Seg}" GroupName="StudioSheetK" IsChecked="{Binding SheetBlocks}"><TextBlock Text="Blocchi"/></RadioButton>
                            <RadioButton Style="{StaticResource Seg}" GroupName="StudioSheetK" IsChecked="{Binding SheetTiles}"><TextBlock Text="Tile"/></RadioButton>
                         </StackPanel>
+                        <Border Padding="6" Margin="0,0,0,6" CornerRadius="3" BorderThickness="1" BorderBrush="{DynamicResource Accent}" Visibility="{Binding PickBanner, Converter={StaticResource NullToVisibility}}">
+                           <DockPanel>
+                              <Button DockPanel.Dock="Right" Style="{StaticResource Small}" Margin="6,0,0,0" Content="Lascia stare" Command="{Binding CancelPickCommand}" VerticalAlignment="Center"/>
+                              <TextBlock Text="{Binding PickBanner}" FontSize="11.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                           </DockPanel>
+                        </Border>
                         <Border Padding="6" Margin="0,0,0,6" CornerRadius="3" Background="{DynamicResource Backlight}" Visibility="{Binding ShowPlaceBar, Converter={StaticResource BoolToVisibility}}">
                            <StackPanel>
                               <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                                  <TextBlock Text="Oggetto:" FontSize="11" VerticalAlignment="Center" Margin="0,0,4,0"/>
                                  <ComboBox MinWidth="150" FontSize="11" ItemsSource="{Binding PlaceObjects}" SelectedItem="{Binding SelectedPlaceObject}"/>
-                                 <Button Style="{StaticResource Small}" Margin="6,0,0,0" Content="Posto automatico" Command="{Binding PlaceAutoCommand}"/>
+                                 <Button Style="{StaticResource Small}" Margin="6,0,0,0" Content="Posto automatico" Command="{Binding PlaceAutoCommand}" Visibility="{Binding CanAutoPlace, Converter={StaticResource BoolToVisibility}}"/>
                               </StackPanel>
-                              <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                              <WrapPanel Margin="0,0,0,4">
                                  <RadioButton Style="{StaticResource Seg}" GroupName="StudioPlace" IsChecked="{Binding PlaceRect}" ToolTip="Ogni oggetto resta un rettangolo nel blockset: lo metti dove vuoi"><TextBlock Text="Rettangolo" FontSize="11"/></RadioButton>
                                  <RadioButton Style="{StaticResource Seg}" GroupName="StudioPlace" IsChecked="{Binding PlaceFill}" ToolTip="I blocchi riempiono i primi posti liberi, anche sparsi"><TextBlock Text="Riempi i posti liberi" FontSize="11"/></RadioButton>
-                                 <ToggleButton Padding="7,2" Margin="8,0,0,0" IsChecked="{Binding PickExBg}" ToolTip="Poi clicca un blocco esistente (es. l'erba): diventa lo sfondo delle parti trasparenti dell'oggetto">
-                                    <TextBlock Text="Sfondo da un blocco esistente" FontSize="11"/>
+                                 <RadioButton Style="{StaticResource Seg}" GroupName="StudioPlace" IsChecked="{Binding PlaceManual}" ToolTip="Scegli tu la casella di ogni blocco, anche sopra blocchi esistenti"><TextBlock Text="Blocco per blocco" FontSize="11"/></RadioButton>
+                                 <ToggleButton Padding="7,2" Margin="8,0,0,0" IsChecked="{Binding PickExBg}" ToolTip="Poi clicca un blocco esistente (es. l'erba): diventa lo sfondo di questa immagine soltanto">
+                                    <TextBlock Text="Sfondo solo per questa…" FontSize="11"/>
                                  </ToggleButton>
+                              </WrapPanel>
+                              <TextBlock Text="{Binding PlaceHint}" Style="{StaticResource Faint}" Visibility="{Binding PlaceHint, Converter={StaticResource NullToVisibility}}"/>
+                              <StackPanel Margin="0,4,0,0" Visibility="{Binding ShowTray, Converter={StaticResource BoolToVisibility}}">
+                                 <ScrollViewer MaxHeight="240" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" HorizontalAlignment="Left">
+                                    <local:StudioCanvas x:Name="TrayCanvas" Bitmap="{Binding TrayBitmap}" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                        MouseMove="TrayMouseMove" MouseLeftButtonDown="TrayMouseDown" MouseLeftButtonUp="TrayMouseUp" MouseLeave="TrayMouseLeave" LostMouseCapture="TrayLostCapture"/>
+                                 </ScrollViewer>
+                                 <WrapPanel Margin="0,4,0,0">
+                                    <Button Style="{StaticResource Small}" Margin="0,0,4,2" Content="Il resto nei posti liberi" Command="{Binding PlaceRestCommand}" ToolTip="Mette da solo i blocchi che non hai ancora piazzato, tutti insieme se c'è un rettangolo libero"/>
+                                    <Button Style="{StaticResource Small}" Margin="0,0,4,2" Content="Non importare" Command="{Binding SkipHeldCommand}" ToolTip="Lascia fuori i blocchi in giallo (o li rimette)"/>
+                                    <Button Style="{StaticResource Small}" Margin="0,0,4,2" Content="Togli tutti" Command="{Binding PlaceNoneCommand}" ToolTip="Tutti i blocchi di questo oggetto tornano da piazzare"/>
+                                    <Button Style="{StaticResource Small}" Margin="0,0,0,2" Content="↶ Annulla" Command="{Binding PlaceUndoCommand}" IsEnabled="{Binding CanPlaceUndo}" ToolTip="Annulla l'ultimo spostamento (Ctrl+Z)"/>
+                                 </WrapPanel>
+                                 <TextBlock Text="{Binding TrayInfo}" FontSize="11" Margin="0,2,0,0"/>
                               </StackPanel>
-                              <TextBlock Text="{Binding PlaceHint}" Style="{StaticResource Faint}"/>
+                              <CheckBox Margin="0,4,0,0" IsChecked="{Binding KeepBehavior}" ToolTip="Un blocco messo sopra uno esistente resta erba alta, acqua, porta, muro… come prima: cambia solo il disegno.">
+                                 <TextBlock Text="Tieni il comportamento dei blocchi sostituiti" FontSize="11"/>
+                              </CheckBox>
                            </StackPanel>
                         </Border>
                         <TextBlock Text="{Binding SheetInfo}" FontSize="11" Margin="0,0,0,4"/>
@@ -688,7 +751,7 @@
                      <TextBlock DockPanel.Dock="Bottom" Text="{Binding SheetNote}" Style="{StaticResource Faint}" Margin="0,6,0,0"/>
                      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
                         <local:StudioCanvas x:Name="SheetCanvas" Bitmap="{Binding SheetBitmap}" HorizontalAlignment="Left" VerticalAlignment="Top"
-                                            MouseMove="SheetMouseMove" MouseLeftButtonDown="SheetMouseDown" MouseLeave="SheetMouseLeave"/>
+                                            MouseMove="SheetMouseMove" MouseLeftButtonDown="SheetMouseDown" MouseLeftButtonUp="SheetMouseUp" MouseRightButtonDown="SheetRightDown" MouseLeave="SheetMouseLeave"/>
                      </ScrollViewer>
                   </DockPanel>
                </TabItem>

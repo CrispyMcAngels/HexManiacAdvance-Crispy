@@ -16,6 +16,13 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
       public string SuggEmpty { get; private set; }
       public bool HasSuggEmpty => !string.IsNullOrEmpty(SuggEmpty);
 
+      // the tiles the animations write to are never taken for free ones
+      private string AnimNote(int g) {
+         int a = limits.TileBase(g), n = existing.AnimatedTiles.Count(t => t >= a && t < a + limits.MaxTiles(g));
+         return existing.UnreadAnims[g] ? "**Controlla** che quei tile non servano alle **animazioni** (acqua, fiori…): questo tileset ne ha una che non riesco a leggere."
+            : n > 0 ? $"I {n} tile delle animazioni (acqua, fiori…) sono esclusi da soli." : "Questo tileset non ha animazioni che scrivono in quei tile.";
+      }
+
       private void Ignore(Suggestion s) { ignored.Add(s.Sig); RenderSuggestions(); }
       private void ShowSheet(string kind, int g) { sheetKind = kind; sheetGroup = g; RightTab = 2; RenderSheet(); }
 
@@ -111,7 +118,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
                      Title = $"{s.N} tile nuovi nei posti liberi del primario",
                      Paragraphs = {
                         $"Il primario è pieno: i tile nuovi vanno nei **{s.Unused}** tile che nessun blocco di nessuna mappa usa ({range}). Nella scheda \"Generato → Primario → Tile\" i tile nuovi hanno il bordo blu.",
-                        "**Controlla** che quei tile non servano alle **animazioni del primario** (acqua, fiori…): le animazioni copiano i fotogrammi in alcuni tile anche se nessun blocco li usa.",
+                        AnimNote(G.P),
                      },
                      Actions = {
                         new ActionVM { Label = "Mostrameli", Command = new StudioCommand(() => ShowSheet("tiles", G.P)) },
@@ -126,7 +133,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
                      Title = $"{s.N} tile nuovi nei posti liberi del tileset",
                      Paragraphs = {
                         $"Il tileset si riempie dall'alto: i tile nuovi prendono il posto dei tile che nessun blocco del secondario usa ({range}), poi vanno in coda. Nella scheda \"Generato → Tile\" i tile nuovi hanno il bordo blu.",
-                        "**Controlla** che quei tile non servano alle **animazioni del tileset** (acqua, fiori…), che copiano i fotogrammi in alcuni tile." + (s.AtEnd > 0 ? $" Se li metti in coda, **{s.AtEnd} tile non ci stanno**." : " Se preferisci, li metto in coda e i tile liberi restano com'erano."),
+                        AnimNote(G.S) + (s.AtEnd > 0 ? $" Se li metti in coda, **{s.AtEnd} tile non ci stanno**." : " Se preferisci, li metto in coda e i tile liberi restano com'erano."),
                      },
                      Actions = {
                         new ActionVM { Label = "Mostrameli", Command = new StudioCommand(() => ShowSheet("tiles", G.S)) },
@@ -158,20 +165,90 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
                case "noSpace":
                   items.Add(new SuggestionVM {
                      Kind = "need", Title = $"{name}: non trova posto ({s.N} blocchi)",
-                     Paragraphs = { !fillPlacement
+                     Paragraphs = { placeMode == PlaceMode.Rect
                         ? $"Nel blockset non c'è un rettangolo libero di **{s.W}×{s.H}** blocchi. Puoi riempire i posti liberi sparsi (perde la forma nel blockset) oppure scegliere tu dove metterlo, sovrascrivendo blocchi esistenti."
-                        : $"Non ci sono abbastanza blocchi liberi nel {(s.Group == G.P ? "primario (liberi = vuoti e non messi in nessuna mappa)" : "secondario")}. Libera qualche blocco, oppure scegli dove sovrascrivere in modalità rettangolo." },
+                        : $"Non ci sono abbastanza blocchi liberi nel {(s.Group == G.P ? "primario (liberi = vuoti e non messi in nessuna mappa)" : "secondario")}. Libera qualche blocco, oppure piazza i blocchi a mano sopra quelli che non ti servono." },
                      Actions = {
-                        !fillPlacement ? new ActionVM { Label = "Riempi i posti liberi", Command = new StudioCommand(() => { fillPlacement = true; Recompute(); }) }
-                                       : new ActionVM { Label = "Torna al rettangolo", Command = new StudioCommand(() => { fillPlacement = false; Recompute(); }) },
+                        placeMode == PlaceMode.Rect ? new ActionVM { Label = "Riempi i posti liberi", Command = new StudioCommand(() => SetPlaceMode(PlaceMode.Fill)) }
+                                       : new ActionVM { Label = "Torna al rettangolo", Command = new StudioCommand(() => SetPlaceMode(PlaceMode.Rect)) },
                         new ActionVM { Label = "Scelgo io dove", Command = new StudioCommand(() => {
                            placeObj = sug.ImageId; sheetKind = "blocks"; sheetGroup = sug.Group; RightTab = 2;
-                           if (fillPlacement) { fillPlacement = false; Recompute(); } else RenderSheet();
+                           if (placeMode != PlaceMode.Rect) SetPlaceMode(PlaceMode.Rect); else RenderSheet();
                            RaiseMessage("Clicca nel blockset (scheda Generato) la casella di partenza dell'oggetto.");
+                        }) },
+                        new ActionVM { Label = "Blocco per blocco", Command = new StudioCommand(() => { placeObj = sug.ImageId; ShowSheet("blocks", sug.Group); SetPlaceMode(PlaceMode.Manual); }) },
+                     },
+                  });
+                  break;
+               case "toPlace":
+                  items.Add(new SuggestionVM {
+                     Kind = "need", Title = $"{name}: {s.N} {(s.N == 1 ? "blocco" : "blocchi")} ancora da piazzare",
+                     Paragraphs = { "Stai scegliendo tu il posto di ogni blocco. Prendili dal riquadro nella scheda \"Generato\" e clicca dove metterli, anche sopra blocchi esistenti." },
+                     Actions = {
+                        new ActionVM { Label = "Continua a piazzarli", Primary = true, Command = new StudioCommand(() => { placeObj = sug.ImageId; ShowSheet("blocks", sug.Group); }) },
+                        new ActionVM { Label = "Metti il resto nei posti liberi", Command = new StudioCommand(() => { placeObj = sug.ImageId; sheetGroup = sug.Group; PlaceRest(); }) },
+                        new ActionVM { Label = "Non importare il resto", Command = new StudioCommand(() => {
+                           if (result == null || !result.ById.TryGetValue(sug.ImageId, out var tim)) return;
+                           PushPlace();
+                           for (int i = 0; i < tim.Blocks.Length; i++) if (tim.Blocks[i] != null && tim.Blocks[i].Ref == null) tim.Img.Skip.Add((i % tim.Bw, i / tim.Bw));
+                           Recompute();
                         }) },
                      },
                   });
                   break;
+               case "replaced": {
+                  var ex0 = existing.Groups[s.Group].Blocks;
+                  var usedIn = s.Slots.Select(n => existing.BlockUsage(s.Group, n)).Where(u => u.cells > 0).ToList();
+                  var special = s.Slots.Count(n => n < ex0.Count && (ex0[n].Attr & limits.BehaviorBits) != 0);
+                  var shown = s.Slots.Where(n => n < ex0.Count).Take(10).ToList();
+                  var strips = new List<PreviewVM>();
+                  if (shown.Count > 0 && res.Blocks.Places[s.Group] is Placement rp) {
+                     int W = shown.Count * 18 - 2; var a = new int[W * 16]; var b = new int[W * 16];
+                     for (int k = 0; k < shown.Count; k++) {
+                        StudioEngine.DrawExBlock(existing, a, W, k * 18, 0, ex0[shown[k]].Words);
+                        if (rp.Taken.TryGetValue(shown[k], out var nt)) StudioEngine.DrawBlock(input, res, b, W, k * 18, 0, nt.im.Blocks[nt.i].Content);
+                     }
+                     strips.Add(new PreviewVM { Caption = "blocchi sostituiti · prima" + (s.Slots.Count > 10 ? $" (primi 10 di {s.Slots.Count})" : ""), A = new StudioBitmap { Width = W, Height = 16, Pixels = a, Scale = 2, Checker = true } });
+                     strips.Add(new PreviewVM { Caption = "dopo", A = new StudioBitmap { Width = W, Height = 16, Pixels = b, Scale = 2, Checker = true } });
+                  }
+                  items.Add(new SuggestionVM {
+                     Title = $"{s.N} {(s.N == 1 ? "blocco esistente viene sostituito" : "blocchi esistenti vengono sostituiti")} ({G.Name(s.Group).ToLowerInvariant()})",
+                     Paragraphs = new[] {
+                        usedIn.Count == 0 ? "**Nessuna mappa li usa**: non si vedrà nessun cambiamento nelle mappe."
+                           : $"**{usedIn.Count}** {(usedIn.Count == 1 ? "è già messo" : "sono già messi")} nelle mappe, in **{usedIn.Sum(u => u.cells)}** caselle: lì comparirà la grafica nuova" + (Users(s.Group) > 1 ? $" (nelle {Users(s.Group)} mappe che usano questo tileset, a meno che tu non scelga di fare una copia)." : "."),
+                        special == 0 ? "" : keepBehavior ? $"**{special}** hanno un comportamento (erba, acqua, porta…): resta quello di prima. Se non lo vuoi, togli \"Tieni il comportamento\" nella scheda Generato."
+                           : $"**{special}** avevano un comportamento (erba, acqua, porta…): diventano blocchi normali.",
+                     }.Where(p => p.Length > 0).ToList(),
+                     Previews = strips,
+                     Actions = { new ActionVM { Label = "Mostra", Command = new StudioCommand(() => ShowSheet("blocks", sug.Group)) }, new ActionVM { Label = "Va bene così", Command = new StudioCommand(() => Ignore(sug)) } },
+                  });
+                  break;
+               }
+               case "autoReduced": {
+                  if (res == null || !res.ById.TryGetValue(s.ImageId, out var aim)) break;
+                  var opts = new List<OptionVM>();
+                  foreach (var o in s.SplitOpts) {
+                     if (!o.Res.ById.TryGetValue(s.ImageId, out var oim)) continue;
+                     var k = o.K;
+                     var budget = o.Res.Add ? (o.St.Over > 0 ? $"{o.St.Over} palette non entrano in quelle esistenti" : $"{o.St.Colors} colori nuovi nelle palette esistenti") : $"{G.Name(s.Group)}: {o.St.Pals} palette in tutto";
+                     opts.Add(new OptionVM {
+                        Title = o.Lossless ? $"Tieni tutti i {s.MaxCols} colori ({k} palette)" : $"Dividi in {k} palette",
+                        Stats = $"Ogni tile 8×8 usa una delle {k} palette." + (o.Lossless ? "" : o.Res.ById[s.ImageId].Overflow.Count > 0 && o.Px == 0 ? " Alcuni tile hanno da soli più di 15 colori: ti chiedo cosa farne." : " Unisce solo i colori più simili.") + "\n" + budget,
+                        Cost = o.Lossless ? "qualità intatta" : o.Px == 0 ? null : $"{CostLabel(o.MaxD)} · {o.Px} pixel ({o.Pct:0.0}%)", CostLevel = o.Lossless ? 0 : CostLevel(o.MaxD),
+                        Preview = PartsPreview(input, o.Res, oim), PreviewCaption = "colori = palette di ogni tile",
+                        Choose = new StudioCommand(() => ApplyDecision(new Decision { Kind = DecisionKind.PalSplit, ImageId = sug.ImageId, N = k, Label = $"{name}: divisa in {k} palette" + (o.Lossless ? "" : " (con colori uniti)") })),
+                     });
+                  }
+                  items.Add(new SuggestionVM {
+                     Kind = CostLevel(s.St.MaxD) >= 2 ? "need" : "", Title = $"{name}: ridotta da sola da {s.MaxCols} a {s.MaxCols - s.N} colori",
+                     Paragraphs = { $"Una palette tiene 15 colori più la trasparenza. Ho unito **{s.N}** colori a quelli più simili dell'immagine: gli altri sono rimasti identici. Se il risultato non ti piace, puoi tenere più colori usando più palette." },
+                     Cost = CostLabel(s.St.MaxD), CostLevel = CostLevel(s.St.MaxD), CostExtra = $"{s.St.Px} pixel cambiati ({s.St.Pct:0.0}%)",
+                     Previews = { new PreviewVM { Caption = "prima / dopo", A = Preview(aim.W, aim.H, StudioEngine.PxToArgb(aim.Base)), B = Preview(aim.W, aim.H, StudioEngine.RenderResult(res, aim)) } },
+                     Options = opts,
+                     Actions = { new ActionVM { Label = "Va bene così", Primary = true, Command = new StudioCommand(() => Ignore(sug)) }, new ActionVM { Label = "Confronta in grande", Command = new StudioCommand(() => { selected = sug.ImageId; view = "compare"; RenderAll(); }) } },
+                  });
+                  break;
+               }
                case "imgSplit": {
                   var grp = G.Name(s.Group);
                   var opts = new List<OptionVM>();
@@ -353,8 +430,9 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
          }
          if (!r.Done) { if (!string.IsNullOrEmpty(r.Message)) RaiseMessage(r.Message); return; }
          lastApplied = (images.ToList(), decisions.ToList(), bgCands.ToList(), new HashSet<int>(transColorChosen));
+         lastOwnBg = new(ownBg);
          images.Clear(); decisions.Clear(); bgCands.Clear(); ignored.Clear();
-         pixUndo.Clear(); pixRedo.Clear();
+         pixUndo.Clear(); pixRedo.Clear(); placeUndo.Clear(); ownBg.Clear(); held = null;
          selected = -1;
          blockMap.RefreshAfterTilesetStudio();
          LoadExisting();
@@ -362,12 +440,14 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
          RaiseMessage(r.Message);
       }
 
+      private HashSet<int> lastOwnBg = new();
       private void RestoreLastImages() {
          if (lastApplied == null) return;
          var (imgs, decs, bg, trans) = lastApplied.Value;
          lastApplied = null;
          images.AddRange(imgs); decisions.AddRange(decs); bgCands.AddRange(bg);
          foreach (var t in trans) transColorChosen.Add(t);
+         ownBg.UnionWith(lastOwnBg);
          selected = images.FirstOrDefault()?.Id ?? -1;
          Recompute();
          RaiseMessage("Immagini dell'ultimo import riprese, con le stesse decisioni. Se l'import è ancora nella ROM, prima annullalo con Ctrl+Z.");

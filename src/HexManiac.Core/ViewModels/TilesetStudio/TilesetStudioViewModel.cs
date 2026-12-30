@@ -43,7 +43,10 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
       private int zoom;
       private bool grid = true;
       private string brush = "bottom";
-      private bool addMode, shapeLayout, fillPlacement, perTile;
+      private bool addMode, shapeLayout, perTile;
+      private bool keepBehavior = true;
+      private PlaceMode placeMode;
+      private static bool autoReduce = true;   // the same for every tab
       private int sheetGroup = G.S;
       private string sheetKind = "blocks";
       private int placeObj = -1;
@@ -65,8 +68,8 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
          Save = viewPort.Save; SaveAs = viewPort.SaveAs; ExportBackup = viewPort.ExportBackup;
          // while the pixel editor is open, Ctrl+Z / Ctrl+Y undo the brush strokes; otherwise the changes to the ROM
          undo = new StubCommand {
-            CanExecute = _ => EditUndoAvailable || viewPort.ChangeHistory.Undo.CanExecute(null),
-            Execute = _ => { if (EditUndoAvailable) { EditUndo(); return; } viewPort.ChangeHistory.Undo.Execute(null); AfterHistoryChange(); },
+            CanExecute = _ => EditUndoAvailable || PlaceUndoAvailable || viewPort.ChangeHistory.Undo.CanExecute(null),
+            Execute = _ => { if (EditUndoAvailable) { EditUndo(); return; } if (PlaceUndoAvailable) { UndoPlace(); return; } viewPort.ChangeHistory.Undo.Execute(null); AfterHistoryChange(); },
          };
          redo = new StubCommand {
             CanExecute = _ => EditRedoAvailable || viewPort.ChangeHistory.Redo.CanExecute(null),
@@ -88,6 +91,8 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
          RestoreCommand = new StudioCommand(RestoreLastImages);
          InitViewCommands();
          InitEditorCommands();
+         InitBackgroundCommands();
+         InitPlaceCommands();
          LoadExisting();
          addMode = existing?.HasSecondary == true;
          Recompute();
@@ -264,6 +269,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
       private void RemoveImage(StudioImage img) {
          images.Remove(img);
          ForgetEdits(img.Id);
+         ownBg.Remove(img.Id);
          bgCands.RemoveAll(c => c.imageId == img.Id);
          foreach (var o in images) if (o.Bg != null && !o.Bg.Existing && o.Bg.ImageId == img.Id) o.Bg = null;
          for (int i = decisions.Count - 1; i >= 0; i--) {
@@ -329,10 +335,11 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
                Id = img.Id, Name = img.Name, Meta = $"{img.W}×{img.H} px · {W / 16 * (H / 16)} blocchi", PadNote = pad,
                Thumb = StudioBitmap.Fit(W, H, ThumbPixels(img, W, H), 64, 64), IsSelected = selected == img.Id,
                ShowTarget = true, IsPrimary = img.Target == G.P,
+               ColorOptions = im == null || plan == null ? new() : ColorOptionsFor(im, plan), ColorChanged = id => SetColors(captured, id),
                TargetNote = !addMode ? null : img.Target == G.P ? $"nei posti liberi del primario: lo vedono tutte le {Users(G.P)} mappe che lo usano" : $"nel secondario esistente ({Users(G.S)} {(Users(G.S) == 1 ? "mappa" : "mappe")})",
                TransColor = img.Trans == TransMode.Color ? $"#{img.TransR:X2}{img.TransG:X2}{img.TransB:X2}" : null,
                Chips = chips,
-               PalNote = plan == null ? null : PlanNote(plan), PalNoteKind = plan != null && plan.Natural > 1 && !plan.Decided ? "warn" : "faint",
+               PalNote = plan == null ? null : PlanNote(plan), PalNoteKind = plan != null && (plan.Natural > 1 && !plan.Decided || plan.Auto && CostLevel(plan.MaxD) >= 2) ? "warn" : "faint",
                Parts = plan == null ? new List<PartVM>() : plan.Parts.Select(p => PartCard(input, img, plan, p)).ToList(),
                Select = new StudioCommand(() => { selected = captured.Id; RenderAll(); }),
                SetPrimary = new StudioCommand(() => SetTarget(captured, G.P)),
@@ -340,6 +347,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
                Remove = new StudioCommand(() => RemoveImage(captured)),
                TransChanged = i => SetTrans(captured, i),
             };
+            card.InitColor(ColorChoice(img, plan));
             card.InitTransIndex(img.Trans == TransMode.Alpha ? 0 : img.Trans == TransMode.Color ? 1 : 2);
             cards.Add(card);
          }
@@ -352,14 +360,49 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
          if (img.Target == g) return;
          img.Target = g;
          img.PartSlot.Clear();
-         img.Place = null;
-         if (img.Bg != null && img.Bg.Existing && img.Bg.Group == G.S && g == G.P) img.Bg = null;
+         img.Place = null; img.Manual.Clear(); held = null;
+         if (img.Bg != null && img.Bg.Existing && img.Bg.Group == G.S && g == G.P) { img.Bg = null; ownBg.Remove(img.Id); }
          if (g == G.P && addMode && !existing.Share.Valid) RaiseError("Non riesco a capire quali mappe usano il primario: " + existing.Share.Error);
          Recompute();
       }
 
+      // "colours" menu of a picture: 0 = automatic, n < 1000 = n palettes, 1000 + n = n colours in one palette
+      private List<NamedOption> ColorOptionsFor(ImgResult im, ImgPalPlan plan) {
+         var list = new List<NamedOption>();
+         var over = plan.Colors > Cap;
+         list.Add(new NamedOption { Id = 0, Name = !over ? $"tutti i {plan.Colors} colori" : autoReduce ? $"auto: {Cap} colori, 1 palette" : "auto: decidi nei Consigli" });
+         if (over) {
+            var n = Math.Max(2, plan.Natural);
+            list.Add(new NamedOption { Id = n, Name = $"tutti i {plan.Colors} colori · {n} palette" });
+            for (int k = n - 1; k >= 2; k--) list.Add(new NamedOption { Id = k, Name = $"{k} palette (unisce i più simili)" });
+         }
+         foreach (var m in new[] { Cap, 12, 10, 8, 6, 4 }) if (m < plan.Colors) list.Add(new NamedOption { Id = 1000 + m, Name = $"{m} colori · 1 palette" });
+         if (!list.Any(o => o.Id == ColorChoice(im.Img, plan))) list.Add(new NamedOption { Id = ColorChoice(im.Img, plan), Name = $"{plan.Wanted} palette" });
+         return list;
+      }
+      private int ColorChoice(StudioImage img, ImgPalPlan plan) {
+         var d = decisions.LastOrDefault(x => x.Kind == DecisionKind.PalSplit && x.ImageId == img.Id);
+         return d == null || plan == null ? 0 : d.N == 1 ? 1000 + d.Max : d.N;
+      }
+      private void SetColors(StudioImage img, int id) {
+         Post(() => {
+            if (id == 0) {
+               decisions.RemoveAll(d => d.Kind == DecisionKind.PalSplit && d.ImageId == img.Id);
+               img.PartSlot.Clear();
+               Recompute();
+               return;
+            }
+            var one = id >= 1000;
+            ApplyDecision(new Decision { Kind = DecisionKind.PalSplit, ImageId = img.Id, N = one ? 1 : id, Max = one ? id - 1000 : Cap, Label = one ? $"{img.Name}: ridotta a {id - 1000} colori (1 palette)" : $"{img.Name}: divisa in {id} palette" });
+         });
+      }
+
+      /// <summary> Pictures with more than 15 colours are reduced to one palette by themselves. </summary>
+      public bool AutoReduce { get => autoReduce; set { if (autoReduce == value) return; autoReduce = value; NotifyPropertyChanged(); ignored.RemoveWhere(s => s.StartsWith("autoReduced") || s.StartsWith("imgSplit")); Recompute(); } }
+
       private static string PlanNote(ImgPalPlan plan) {
          if (plan.Parts.Count == 0) return "vuota (tutta trasparente)";
+         if (plan.Decided && plan.Wanted == 1 && plan.Merges.Count > 0) return $"{plan.Colors} colori → {plan.Colors - plan.Merges.Count}{(plan.Auto ? ", ridotti da soli" : "")} · 1 palette · {CostLabel(plan.MaxD)}";
          if (plan.Natural <= 1) return $"{plan.Colors} colori · 1 palette";
          if (!plan.Decided) return $"{plan.Colors} colori · divisa in {plan.Parts.Count} palette per ora (decidi nei Consigli)";
          var merged = plan.Merges.Count > 0 ? $" ({plan.Merges.Count} colori uniti)" : "";
@@ -449,7 +492,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
       #region Pipeline
 
       private StudioInput Input() => new() {
-         Images = images, Decisions = decisions, AddMode = addMode, ShapeLayout = shapeLayout, FillPlacement = fillPlacement,
+         Images = images, Decisions = decisions, AddMode = addMode, ShapeLayout = shapeLayout, PlaceMode = placeMode, KeepBehavior = keepBehavior, AutoReduce = autoReduce,
          PerTile = perTile, Existing = existing, Limits = limits,
       };
 
@@ -466,6 +509,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
 
       private void Recompute() {
          try {
+            ApplyCommonBg();
             result = images.Count > 0 ? StudioEngine.Run(Input()) : null;
          } catch (Exception e) {
             result = null;
@@ -479,6 +523,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
 
       private void RenderAll() {
          RenderHeader();
+         RenderBackground();
          RenderImageList();
          RenderDecisions();
          RenderBudget();
@@ -533,13 +578,14 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
          var input = Input();
          if (addMode && existing?.HasSecondary == true) {
             var fixedBins = result?.Groups[G.S].Fixed ?? StudioEngine.ExistingBins(input);
+            var ex = result?.Free ?? existing;   // without the blocks being replaced
             foreach (var g in new[] { G.S, G.P }) {
                if (g == G.P && !images.Any(i => i.Target == G.P)) continue;
                var gi = existing.Groups[g];
                int maxT = limits.MaxTiles(g), maxB = limits.MaxBlocks(g);
                int exT = existing.TilesOf(g).Length;
                var share = g == G.P ? existing.Share : null;
-               var unusedT = g == G.P ? existing.UnusedPrimaryTiles().Count : gi.UnusedTiles.Count;
+               var unusedT = g == G.P ? ex.UnusedPrimaryTiles().Count : ex.Groups[g].UnusedTiles.Count;
                int exB = g == G.P ? Enumerable.Range(0, maxB).Count(b => !existing.PrimaryBlockFree(b)) : gi.Blocks.Count(b => !b.Empty);
                var st = result != null ? StudioEngine.Stats(input, result, g) : new GroupStats();
                int a = limits.FirstSlot(g), z = a + limits.MaxPals(g);
@@ -565,8 +611,11 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
                if (st.Recycled > 0 && g == G.S) grp.Notes.Add(new NoteVM { Text = $"{st.Recycled} tile nuovi messi nei posti liberi del tileset (tile che nessun blocco usa).", Kind = "faint" });
                grp.Rows.Add(Bar("Blocchi", exB, st.Blocks, maxB, $"{exB}+{st.Blocks} / {maxB}", overB ? "bad" : bTot > maxB * .9 ? "warn" : ""));
                if (g == G.P) grp.Notes.Add(new NoteVM { Text = $"{maxB - exB} blocchi del primario liberi (vuoti e non messi in nessuna mappa).", Kind = "faint" });
-               if (st.Overwrite > 0) grp.Notes.Add(new NoteVM { Text = $"{st.Overwrite} blocchi nuovi finiscono al posto di blocchi esistenti" + (g == G.P ? $": cambiano in tutte le {Users(G.P)} mappe." : "."), Kind = "warn" });
-               if (st.UnplacedBlocks > 0) grp.Notes.Add(new NoteVM { Text = $"{st.UnplacedBlocks} blocchi nuovi non trovano posto.", Kind = "bad" });
+               if (st.Overwrite > 0) {
+                  var freed = unusedT - (g == G.P ? existing.UnusedPrimaryTiles().Count : gi.UnusedTiles.Count);
+                  grp.Notes.Add(new NoteVM { Text = $"{st.Overwrite} blocchi nuovi finiscono al posto di blocchi esistenti" + (g == G.P ? $": cambiano in tutte le {Users(G.P)} mappe." : ".") + (freed > 0 ? $" Si liberano {freed} tile che usavano solo loro." : ""), Kind = "warn" });
+               }
+               if (st.UnplacedBlocks > 0) grp.Notes.Add(new NoteVM { Text = placeMode == PlaceMode.Manual ? $"{st.UnplacedBlocks} blocchi nuovi ancora da piazzare (scheda Generato)." : $"{st.UnplacedBlocks} blocchi nuovi non trovano posto.", Kind = "bad" });
                grp.Rows.Add(Bar("Colori", 0, st.Colors, Math.Max(1, freeCols), $"{st.Colors} / {freeCols} liberi", st.Colors > freeCols ? "bad" : ""));
                grp.Notes.Add(new NoteVM { Text = g == G.P
                   ? $"Colori nuovi nei posti liberi delle palette 0–{limits.PrimaryPals - 1} (liberi in tutte le mappe), o in quelle che scegli di sovrascrivere."
@@ -623,6 +672,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
          var sections = new List<PaletteSectionVM>();
          if (addMode && existing?.HasSecondary == true) {
             var res = result != null && result.Add ? result : null;
+            var ex = res?.Free ?? existing;   // without the blocks being replaced
             var addP = input.AddPrimary && existing.Share.Valid;
             foreach (var g in G.Both) {
                var section = new PaletteSectionVM { Title = g == G.P
@@ -634,7 +684,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
                   var old = existing.Pal(s);
                   var pal = res != null ? res.Groups[G.S].Pals[s] : old;
                   if (pal == null) continue;
-                  HashSet<int> used = g == G.S ? (existing.Groups[G.S].UsedIdx.TryGetValue(s, out var u) ? u : new HashSet<int>()) : addP ? existing.PrimaryUsedIdx(s) : null;
+                  HashSet<int> used = g == G.S ? (ex.Groups[G.S].UsedIdx.TryGetValue(s, out var u) ? u : new HashSet<int>()) : addP ? ex.PrimaryUsedIdx(s) : null;
                   var nw = res != null ? res.Groups[G.S].Added[s].ToDictionary(x => x.idx, x => x.color) : new Dictionary<int, int>();
                   var sc = res != null && res.SlotChanges.TryGetValue(s, out var scv) ? scv : null;
                   var users = res == null ? new List<string>() : perTile ? res.Imgs.Where(im => im.PalsUsed.Any(p => p.B == s)).Select(im => im.Img.Name).ToList()
@@ -647,7 +697,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
                      var tip = $"{i}: {GbaHex(pal[i])}" + (replaced ? $" · SOSTITUISCE {GbaHex(old[i])}: i blocchi che lo usavano cambiano colore" : isNew ? " · NUOVO colore" : un ? " · nessun blocco lo usa: posto libero" : "");
                      sw.Add(new SwatchVM { Hex = GbaHex(pal[i]), Kind = replaced ? "replaced" : isNew ? "new" : un ? "unused" : "", Tip = tip });
                   }
-                  var nBlocks = g == G.S ? existing.SlotBlocks(s) : addP ? existing.PrimarySlotBlocks(s) : 0;
+                  var nBlocks = g == G.S ? ex.SlotBlocks(s) : addP ? ex.PrimarySlotBlocks(s) : 0;
                   string info = used == null ? "usabile così com'è (colori in comune)" : used.Count > 0 ? $"{used.Count}/15 colori usati da {nBlocks} blocchi{(g == G.P ? " (di tutte le mappe)" : "")} · {15 - used.Count} liberi" : "nessun blocco la usa: palette libera";
                   var infoKind = "";
                   if (sc != null && sc.Overwritten) { info = $"SOVRASCRITTA · {sc.ChangedIdx.Count} colori sostituiti · {ChangedText(sc)}"; infoKind = sc.AllBlocks > 0 ? "warn" : ""; }

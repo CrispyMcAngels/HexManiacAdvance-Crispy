@@ -70,6 +70,15 @@ namespace HavenSoft.HexManiac.Core.ViewModels.TilesetStudio {
       public string PalNoteKind { get; init; } = "";
       public List<PartVM> Parts { get; init; } = new();
       public bool HasParts => Parts.Count > 0;
+      public List<NamedOption> ColorOptions { get; init; } = new();
+      public bool HasColorOptions => ColorOptions.Count > 1;
+      public Action<int> ColorChanged { get; init; }
+      private NamedOption selectedColor;
+      public NamedOption SelectedColor {
+         get => selectedColor;
+         set { if (value == null || value == selectedColor) return; selectedColor = value; ColorChanged?.Invoke(value.Id); }
+      }
+      public void InitColor(int id) => selectedColor = ColorOptions.Find(o => o.Id == id);
       public ICommand Select { get; init; }
       public ICommand SetPrimary { get; init; }
       public ICommand SetSecondary { get; init; }

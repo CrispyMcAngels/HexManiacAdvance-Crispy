@@ -1,0 +1,25 @@
+HexManiacAdvance Crispy
+Edizione non ufficiale di HexManiacAdvance di haven1433, con strumenti in più per mappe e tileset.
+
+COME SI AVVIA
+1. Serve Windows a 64 bit con .NET Desktop Runtime 6.0 (x64):
+   https://dotnet.microsoft.com/en-us/download/dotnet/6.0
+2. Estrai lo zip in una cartella nuova, separata da quella dell'HexManiacAdvance originale.
+3. Avvia HexManiacAdvance.exe.
+
+Lavora sempre su una copia della ROM. Nessuna ROM è inclusa.
+
+DOVE SONO GLI STRUMENTI NUOVI
+Apri una mappa: i pulsanti sono nel pannello dei blocchi.
+- Crispy Tileset Studio: importa PNG come tile, palette e blocchi
+- Animazioni dei tileset: crea e modifica le animazioni
+- Permessi di movimento: dipinge i permessi casella per casella
+
+Gli strumenti nuovi sono stati provati su FireRed. Su Ruby, Sapphire ed Emerald non sono ancora stati provati.
+
+AGGIORNAMENTI E PROBLEMI
+https://github.com/CrispyMcAngels/HexManiacAdvance-Crispy
+
+LICENZA
+MIT, come l'originale (vedi LICENSE).
+Progetto originale: https://github.com/haven1433/HexManiacAdvance

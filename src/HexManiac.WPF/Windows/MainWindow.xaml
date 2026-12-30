@@ -7,9 +7,10 @@
       xmlns:studiovm="clr-namespace:HavenSoft.HexManiac.Core.ViewModels.TilesetStudio;assembly=HexManiac.Core"
       xmlns:hsv="clr-namespace:HavenSoft.HexManiac.WPF.Resources"
       xmlns:sys="clr-namespace:System;assembly=mscorlib"
+      xmlns:local="clr-namespace:HavenSoft.HexManiac.WPF.Windows"
       Icon="..\Resources\AppIcon.ico"
       PreviewMouseDown="RunDeferredActions"
-      Title="Hex Maniac Advance" Height="480" MinHeight="300" Width="1105" MinWidth="400" AllowDrop="True" Background="{DynamicResource Backlight}">
+      Title="{x:Static local:CrispyEdition.Name}" Height="480" MinHeight="300" Width="1105" MinWidth="400" AllowDrop="True" Background="{DynamicResource Backlight}">
    <Window.Resources>
       <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
    </Window.Resources>
@@ -318,7 +319,7 @@
                         <MenuItem Header="Battle Outcome Constants" Click="WebLink" CommandParameter="https://github.com/pret/pokeemerald/blob/c32fbf594aec382e3bd58a6651e1e382c5105e4b/include/constants/battle.h#L88" />
                      </MenuItem>
                   </MenuItem>
-                  <MenuItem Header="_Report an Issue" Click="WebLink" CommandParameter="https://github.com/haven1433/HexManiacAdvance/issues" />
+                  <MenuItem Header="_Report an Issue" Click="WebLink" CommandParameter="{x:Static local:CrispyEdition.IssuesUrl}" />
                   <MenuItem Header="_Discord" Click="WebLink" CommandParameter="https://discord.gg/x9eQuBg">
                      <MenuItem.Icon>
                         <Path Data="{hsv:Icon Discord}" Fill="{DynamicResource Secondary}" Stretch="Uniform"/>

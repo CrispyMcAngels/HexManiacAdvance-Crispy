@@ -5,6 +5,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:hmv="clr-namespace:HavenSoft.HexManiac.WPF.Controls"
              xmlns:hsv="clr-namespace:HavenSoft.HexManiac.WPF.Resources"
+             xmlns:win="clr-namespace:HavenSoft.HexManiac.WPF.Windows"
              mc:Ignorable="d" Background="{StaticResource HexBrush}"
              d:DesignHeight="450" d:DesignWidth="800">
 
@@ -12,7 +13,7 @@
       <TextBlock HorizontalAlignment="Center" Margin="5" DockPanel.Dock="Bottom">
          <Hyperlink
                Foreground="{DynamicResource Accent}"
-               NavigateUri="https://github.com/haven1433/HexManiacAdvance/blob/master/LICENSE"
+               NavigateUri="{x:Static win:CrispyEdition.LicenseLink}"
                RequestNavigate="Navigate">
             MIT License
          </Hyperlink>
@@ -67,8 +68,12 @@
                   <TextBlock Text="About" FontSize="20" Margin="0,0,0,0"/>
 
                   <TextBlock LineHeight="16" Margin="10,4,0,0" TextWrapping="Wrap">
-                     Version
+                     <Run Text="{x:Static win:CrispyEdition.Name}" FontWeight="Bold"/>
+                     <Run Text="{x:Static win:CrispyEdition.Version}" FontWeight="Bold"/>
+                     <LineBreak/>
+                     Based on HexManiacAdvance
                      <Run Text="{Binding Singletons.MetadataInfo.VersionNumber, Mode=OneWay}"/>
+                     by haven1433
                      <LineBreak/>
                      <Run Name="Usage"/>
                   </TextBlock>
@@ -113,7 +118,7 @@
                      <TextBlock FontSize="20" Margin="10" VerticalAlignment="Center">
                         <Hyperlink
                               Foreground="{DynamicResource Accent}"
-                              NavigateUri="https://github.com/haven1433/HexManiacAdvance/releases"
+                              NavigateUri="{x:Static win:CrispyEdition.ReleaseLink}"
                               RequestNavigate="Navigate">
                            Update Available!
                         </Hyperlink>

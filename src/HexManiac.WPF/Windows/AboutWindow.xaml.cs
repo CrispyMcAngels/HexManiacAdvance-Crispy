@@ -6,16 +6,12 @@ namespace HavenSoft.HexManiac.WPF.Windows {
    partial class AboutWindow {
       public AboutWindow(IMetadataInfo metadata) {
          InitializeComponent();
-         Version.Text = $"Version {metadata.VersionNumber}";
+         Version.Text = $"Version {CrispyEdition.FullVersion(metadata)}";
          Usage.Text = GetUsageText(metadata);
       }
 
       public static string GetUsageText(IMetadataInfo metadata) {
-         if (metadata != null && metadata.IsPublicRelease) {
-            return "This is a preview release. Please report bugs via GitHub / Discord.";
-         } else {
-            return "This is an unstable version: use at your own risk!";
-         }
+         return "Unofficial edition with map and tileset tools. Please report bugs on its own GitHub page.";
       }
 
       private void Navigate(object sender, RequestNavigateEventArgs e) {

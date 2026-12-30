@@ -10,7 +10,6 @@ using System.Globalization;
 using System.IO;
 using System.IO.Pipes;
 using System.Linq;
-using System.Net.Http;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
@@ -21,7 +20,7 @@ using System.Windows.Media;
 
 namespace HavenSoft.HexManiac.WPF.Windows {
    partial class App {
-      public const string ReleaseUrl = "https://github.com/haven1433/HexManiacAdvance/releases";
+      public const string ReleaseUrl = CrispyEdition.ReleaseUrl;
       public const string
          Arg_Skip_Splash_Screen = "--skip-splash",
          Arg_No_Metadata = "--no-metadata",
@@ -224,15 +223,7 @@ namespace HavenSoft.HexManiac.WPF.Windows {
          if (DateTime.Now < viewModel.LastUpdateCheck + TimeSpan.FromDays(1)) return;
          viewModel.LastUpdateCheck = DateTime.Now;
          try {
-            using (var client = new HttpClient()) {
-               string content = client.GetStringAsync(ReleaseUrl).Result;
-               var mostRecentVersion = content
-                  .Split('\n')
-                  .Where(line => line.Contains("/haven1433/HexManiacAdvance/tree/"))
-                  .Select(line => line.Split("title=").Last().Split('"')[1].Split('v').Last())
-                  .First();
-               viewModel.IsNewVersionAvailable = StoredMetadata.NeedVersionUpdate(viewModel.Singletons.MetadataInfo.VersionNumber, mostRecentVersion);
-            }
+            viewModel.IsNewVersionAvailable = CrispyEdition.CheckForUpdate();
          } catch {
             // Exceptions are expected on Windows 7.
             // If anything goes wrong, we probably don't care. It just means that the IsNewVersionAvailable will be false.

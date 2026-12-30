@@ -41,7 +41,7 @@ namespace HavenSoft.HexManiac.WPF.Windows {
       public MainWindow(EditorViewModel viewModel) {
          InitializeComponent();
          ViewModel = viewModel;
-         Title += $" ({viewModel.Singletons.MetadataInfo.VersionNumber})";
+         Title += $" {CrispyEdition.Version} (HMA {viewModel.Singletons.MetadataInfo.VersionNumber})";
          viewModel.RequestDelayedWork += (sender, e) => deferredActions.Add(e);
          DataContext = viewModel;
          viewModel.MoveFocusToFind += (sender, e) => FocusTextBox(FindBox);
@@ -88,7 +88,7 @@ namespace HavenSoft.HexManiac.WPF.Windows {
             return;
          }
          var text = new StringBuilder();
-         text.AppendLine("Version Number: " + ViewModel.Singletons.MetadataInfo.VersionNumber);
+         text.AppendLine("Version Number: " + CrispyEdition.FullVersion(ViewModel.Singletons.MetadataInfo));
 #if DEBUG
          text.AppendLine("Debug Version");
 #else
@@ -106,7 +106,7 @@ namespace HavenSoft.HexManiac.WPF.Windows {
          var tabCount = editor?.Count ?? 0;
          var shortError = Environment.NewLine.Join(text.ToString().SplitLines().Take(15 + tabCount * 5));
          shortError = Environment.NewLine.Join(new[] {
-            $"~I got a crash! ({ViewModel.Singletons.MetadataInfo.VersionNumber})",
+            $"~I got a crash! ({CrispyEdition.FullVersion(ViewModel.Singletons.MetadataInfo)})",
             "```",
             shortError + "...",
             "```",
@@ -114,7 +114,7 @@ namespace HavenSoft.HexManiac.WPF.Windows {
          });
          var exceptionInfo = ExtractExceptionInfo(e.Exception);
          FileSystem.ShowCustomMessageBox(
-            "An unhandled error occured. Please report it on Discord or open an issue on GitHub." + Environment.NewLine +
+            "An unhandled error occured. Please open an issue on the GitHub page of " + CrispyEdition.Name + "." + Environment.NewLine +
             Title + " might be in a bad state. You should close as soon as possible." + Environment.NewLine +
             "Here's a summary of the issue:" + Environment.NewLine +
             Environment.NewLine +
@@ -123,10 +123,9 @@ namespace HavenSoft.HexManiac.WPF.Windows {
             "You may want to:",
             showYesNoCancel: false,
             new ProcessModel("Show crash.log in Explorer", "/" + Path.GetFullPath("crash.log")),
-            new ProcessModel("Report this via Discord", "https://discord.gg/Re6E6ePpFc"),
             new ProcessModel(
                "Report this via GitHub",
-               "https://github.com/haven1433/HexManiacAdvance/issues/new?body=" + HttpUtility.UrlEncode(
+               CrispyEdition.IssuesUrl + "/new?body=" + HttpUtility.UrlEncode(
                   "*(Please replace this section with notes about what you were doing or how to reproduce)*" + Environment.NewLine +
                   Environment.NewLine + Environment.NewLine + Environment.NewLine + Environment.NewLine +
                   "Notes from crash.log: " + Environment.NewLine + Environment.NewLine +
@@ -787,14 +786,14 @@ namespace HavenSoft.HexManiac.WPF.Windows {
                            new VisualOption {
                               Index = 2,
                               Option = "Report",
-                              ShortDescription = "Go to Discord",
-                              Description = "Copy the stack trace, and paste it into #hma-bug-reports."
+                              ShortDescription = "Go to GitHub",
+                              Description = "Copy the stack trace, and paste it into a new issue."
                            },
                         }
                      );
                });
                if (result == 2) {
-                  NativeProcess.Start("https://discord.gg/x9eQuBg");
+                  NativeProcess.Start(CrispyEdition.IssuesUrl);
                   result = 1;
                }
             }

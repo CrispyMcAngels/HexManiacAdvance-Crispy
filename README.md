@@ -26,9 +26,9 @@ Si trova tutto nell'editor delle mappe, nel pannello dei blocchi.
 
 **Permessi di movimento**: un livello sopra la mappa, come in AdvanceMap, per dipingere i permessi casella per casella. La trasparenza dei colori è regolabile.
 
-**Aspetto**: colori caldi, pannelli effetto vetro e un'icona croccante. Da **View > Customize Theme** puoi cambiare i colori, oppure tornare a quelli originali con **Classic HMA**. Le impostazioni stanno in `HexManiacAdvance.toml`, nella cartella del programma: se copi quelle di una versione precedente, i colori che avevi personalizzato restano.
+**Aspetto**: colori caldi, pannelli effetto vetro e un'icona croccante. Da **View > Customize Theme** puoi cambiare i colori, oppure tornare a quelli originali con **Classic HMA**. Le impostazioni stanno in `HexManiacAdvance.toml`, nella cartella del programma: se copi quelle di un HexManiacAdvance che usavi già, i colori che avevi personalizzato restano.
 
-![Editor delle mappe con il nuovo aspetto](docs/mappe.png)
+![Editor delle mappe](docs/mappe.png)
 
 ## Installazione
 

@@ -15,6 +15,9 @@ Apri una mappa: i pulsanti sono nel pannello dei blocchi.
 - Animazioni dei tileset: crea e modifica le animazioni
 - Permessi di movimento: dipinge i permessi casella per casella
 
+COLORI
+View > Customize Theme: "Crispy" mette i colori di questa edizione, "Classic HMA" quelli originali.
+
 Gli strumenti nuovi sono stati provati su FireRed. Su Ruby, Sapphire ed Emerald non sono ancora stati provati.
 
 AGGIORNAMENTI E PROBLEMI

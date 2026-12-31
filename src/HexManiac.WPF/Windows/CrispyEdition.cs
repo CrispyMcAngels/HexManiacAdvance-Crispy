@@ -10,7 +10,7 @@ namespace HavenSoft.HexManiac.WPF.Windows {
    /// </summary>
    public static class CrispyEdition {
       public const string Name = "HexManiacAdvance Crispy";
-      public const string Version = "1.0.0";
+      public const string Version = "1.1.0";
       public const string RepoUrl = "https://github.com/CrispyMcAngels/HexManiacAdvance-Crispy";
       public const string ReleaseUrl = RepoUrl + "/releases";
       public const string IssuesUrl = RepoUrl + "/issues";

@@ -2,7 +2,7 @@
 
 Edizione non ufficiale di [HexManiacAdvance](https://github.com/haven1433/HexManiacAdvance) di **haven1433**, con strumenti in più per mappe e tileset. È basata sulla **0.5.6.1**, che la [pagina ufficiale](https://github.com/haven1433/HexManiacAdvance/releases/tag/v0.5.6.1) indica come la versione più stabile. Tutto il resto funziona come nell'originale.
 
-> **English:** an unofficial edition of HexManiacAdvance by haven1433, based on 0.5.6.1 (the most stable official release), with extra map and tileset tools: PNG to tileset/palette/blocks import, a tileset animation editor and a movement permissions layer. The new panels are in Italian only for now; everything else is unchanged and in English.
+> **English:** an unofficial edition of HexManiacAdvance by haven1433, based on 0.5.6.1 (the most stable official release), with extra map and tileset tools: PNG to tileset/palette/blocks import, a tileset animation editor and a movement permissions layer. It also has its own look (warm colors, glass-like panels); the original colors are one click away in View > Customize Theme > Classic HMA. The new panels are in Italian only for now; everything else works as before and is in English.
 
 **[Scarica l'ultima versione](https://github.com/CrispyMcAngels/HexManiacAdvance-Crispy/releases/latest)** · [Segnala un problema](https://github.com/CrispyMcAngels/HexManiacAdvance-Crispy/issues)
 
@@ -25,6 +25,10 @@ Si trova tutto nell'editor delle mappe, nel pannello dei blocchi.
 - Guarda il risultato muoversi sulla mappa prima di salvare.
 
 **Permessi di movimento**: un livello sopra la mappa, come in AdvanceMap, per dipingere i permessi casella per casella. La trasparenza dei colori è regolabile.
+
+**Aspetto**: colori caldi, pannelli effetto vetro e un'icona croccante. Da **View > Customize Theme** puoi cambiare i colori, oppure tornare a quelli originali con **Classic HMA**. Le impostazioni stanno in `HexManiacAdvance.toml`, nella cartella del programma: se copi quelle di una versione precedente, i colori che avevi personalizzato restano.
+
+![Editor delle mappe con il nuovo aspetto](docs/mappe.png)
 
 ## Installazione
 

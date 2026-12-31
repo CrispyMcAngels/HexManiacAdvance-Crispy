@@ -60,6 +60,7 @@ namespace HavenSoft.HexManiac.WPF.Windows {
 
          DebugLog(viewModel, e.Args);
          DebugLog(viewModel, "Have Editor");
+         GlassTheme.FollowTitleBars();
          UpdateThemeDictionary(Resources, viewModel.Theme);
          viewModel.Theme.PropertyChanged += (sender, _) => UpdateThemeDictionary(Resources, viewModel.Theme);
          MainWindow = new MainWindow(viewModel);
@@ -168,7 +169,9 @@ namespace HavenSoft.HexManiac.WPF.Windows {
             dict.Add(source + "Color", ColorConverter.ConvertFromString(rawValue));
          });
 
+         GlassTheme.AddBrushes(dict, theme);
          resources.MergedDictionaries[0] = dict;
+         GlassTheme.PaintTitleBars();
       }
 
       private static SolidColorBrush Brush(string text) {

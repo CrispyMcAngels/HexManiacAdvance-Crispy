@@ -10,7 +10,7 @@
       xmlns:local="clr-namespace:HavenSoft.HexManiac.WPF.Windows"
       Icon="..\Resources\AppIcon.ico"
       PreviewMouseDown="RunDeferredActions"
-      Title="{x:Static local:CrispyEdition.Name}" Height="480" MinHeight="300" Width="1105" MinWidth="400" AllowDrop="True" Background="{DynamicResource Backlight}">
+      Title="{x:Static local:CrispyEdition.Name}" Height="480" MinHeight="300" Width="1105" MinWidth="400" AllowDrop="True" Background="{DynamicResource Backdrop}">
    <Window.Resources>
       <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
    </Window.Resources>
@@ -76,12 +76,12 @@
    </Window.CommandBindings>
    <Grid Name="ContentPanel">
       <DockPanel>
-         <DockPanel DockPanel.Dock="Top" Background="{DynamicResource Background}">
+         <DockPanel DockPanel.Dock="Top" Background="{DynamicResource GlassBar}">
             <DockPanel.Resources>
                <Style TargetType="Panel" x:Key="AnimateOnVisibilityChanged">
                   <Setter Property="HorizontalAlignment" Value="Right"/>
                   <Setter Property="DockPanel.Dock" Value="Right"/>
-                  <Setter Property="Background" Value="{DynamicResource Backlight}"/>
+                  <Setter Property="Background" Value="{DynamicResource GlassInset}"/>
                </Style>
             </DockPanel.Resources>
             <!-- Menu -->
@@ -198,14 +198,14 @@
                   <MenuItem Header="_Animate when Scrolling" IsCheckable="True" IsChecked="{Binding AnimateScroll}"/>
                   <MenuItem Header="Use Table Entry Headers" IsCheckable="True" IsChecked="{Binding UseTableEntryHeaders}">
                      <MenuItem.ToolTip>
-                        <ToolTip BorderThickness="0" Background="{DynamicResource Backlight}">
+                        <ToolTip BorderThickness="0" Background="{DynamicResource GlassPopup}">
                            <TextBlock Text="Replaces raw address with a name when possible."/>
                         </ToolTip>
                      </MenuItem.ToolTip>
                   </MenuItem>
                   <MenuItem Header="Enable Single Table Focus" IsCheckable="True" IsChecked="{Binding AllowSingleTableMode}">
                      <MenuItem.ToolTip>
-                        <ToolTip BorderThickness="0" Background="{DynamicResource Backlight}">
+                        <ToolTip BorderThickness="0" Background="{DynamicResource GlassPopup}">
                            <TextBlock Text="Limit the scrollable area to a single table after a goto."/>
                         </ToolTip>
                      </MenuItem.ToolTip>
@@ -213,7 +213,7 @@
                   <Separator/>
                   <MenuItem Header="Reset _Zoom" Command="{Binding ResetZoom}">
                      <MenuItem.ToolTip>
-                        <ToolTip BorderThickness="0" Background="{DynamicResource Backlight}">
+                        <ToolTip BorderThickness="0" Background="{DynamicResource GlassPopup}">
                            <TextBlock Text="You can increase or decrease the size of the text in the cells using Ctrl+Scroll."/>
                         </ToolTip>
                      </MenuItem.ToolTip>
@@ -470,14 +470,15 @@
                <Border BorderThickness="1" IsHitTestVisible="False" Grid.ColumnSpan="2" BorderBrush="{DynamicResource Error}" />
             </Grid>
          </DockPanel>
-         <StackPanel DockPanel.Dock="Top" Background="{DynamicResource Background}" HorizontalAlignment="Stretch" Orientation="Horizontal">
+         <StackPanel DockPanel.Dock="Top" Background="{DynamicResource GlassBar}" HorizontalAlignment="Stretch" Orientation="Horizontal">
             <StackPanel.Resources>
                <Style TargetType="Path">
                   <Setter Property="Fill" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type ButtonBase}}}"/>
                   <Setter Property="Stretch" Value="Uniform"/>
                </Style>
                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                  <Setter Property="Background" Value="{DynamicResource Background}"/>
+                  <Setter Property="Background" Value="Transparent"/>
+                  <Setter Property="BorderBrush" Value="Transparent"/>
                   <Setter Property="Width" Value="28"/>
                   <Setter Property="Height" Value="28"/>
                   <Setter Property="Margin" Value="1"/>
@@ -585,8 +586,8 @@
                </ToggleButton>
             </StackPanel>
          </StackPanel>
-         <Border DockPanel.Dock="Top" Height="1" Background="{DynamicResource Backlight}"/>
-         <Grid Background="{DynamicResource Background}">
+         <Border DockPanel.Dock="Top" Height="1" Background="{DynamicResource GlassEdge}"/>
+         <Grid Background="Transparent">
             <hsg3hv:StartScreen>
                <hsg3hv:StartScreen.Style>
                   <Style TargetType="FrameworkElement">
@@ -626,7 +627,7 @@
                               <ColumnDefinition Width="Auto" />
                            </Grid.ColumnDefinitions>
                            <Grid.ToolTip>
-                              <ToolTip BorderThickness="0" Background="{DynamicResource Backlight}">
+                              <ToolTip BorderThickness="0" Background="{DynamicResource GlassPopup}">
                                  <TextBlock Text="{Binding FullFileName}"/>
                               </ToolTip>
                            </Grid.ToolTip>
@@ -646,7 +647,7 @@
                                  <MouseBinding MouseAction="MiddleClick" Command="{Binding Close}" CommandParameter="{DynamicResource FileSystem}"/>
                               </TextBlock.InputBindings>
                            </TextBlock>
-                           <Button Command="{Binding Close}" CommandParameter="{DynamicResource FileSystem}" Width="15" Margin="5,0,0,0" Background="{DynamicResource Background}" BorderBrush="{DynamicResource Background}"
+                           <Button Command="{Binding Close}" CommandParameter="{DynamicResource FileSystem}" Width="15" Margin="5,0,0,0" Background="Transparent" BorderBrush="Transparent"
                                    Grid.Column="1" 
                                    VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
                               <Path Data="{hsv:Icon Exit}" Fill="{DynamicResource Secondary}" Stretch="Uniform"/>
@@ -694,12 +695,12 @@
                      </DataTemplate>
                   </TabControl.ContentTemplate>
                </TabControl>
-               <GridSplitter Name="PythonToolSplitter" Grid.Column="1" HorizontalAlignment="Stretch" Background="{DynamicResource Backlight}" Width="4"/>
+               <GridSplitter Name="PythonToolSplitter" Grid.Column="1" HorizontalAlignment="Stretch" Background="{DynamicResource GlassEdge}" Width="4"/>
                <DockPanel Grid.Column="2">
                   <hsg3hv:PythonPanel x:Name="PythonTool" DataContext="{Binding PythonTool}"/>
                </DockPanel>
             </Grid>
-            <Rectangle Fill="{DynamicResource Background}" Name="GotoBackground" Visibility="{Binding GotoViewModel.ControlVisible, Converter={StaticResource BoolToVisibility}}"/>
+            <Rectangle Fill="{DynamicResource GlassPanel}" Name="GotoBackground" Visibility="{Binding GotoViewModel.ControlVisible, Converter={StaticResource BoolToVisibility}}"/>
             <!-- Goto Panel -->
             <ScrollViewer Name="GotoPanel" VerticalScrollBarVisibility="Auto" Visibility="{Binding GotoViewModel.ControlVisible, Converter={StaticResource BoolToVisibility}}">
                <ScrollViewer.InputBindings>
@@ -722,7 +723,7 @@
                      <Grid HorizontalAlignment="Stretch" Width="400">
                         <Path Data="{hsv:Icon Home}" Opacity=".5" Fill="{DynamicResource Secondary}" Stretch="Uniform" Width="20" Height="20" HorizontalAlignment="Left"/>
                         <TextBlock FontSize="20" Text="Goto:" HorizontalAlignment="Center"/>
-                        <Button Background="{DynamicResource Background}" BorderBrush="{DynamicResource Secondary}" Command="{Binding GotoViewModel.ShowGoto}" Padding="4"
+                        <Button Background="Transparent" BorderBrush="{DynamicResource Secondary}" Command="{Binding GotoViewModel.ShowGoto}" Padding="4"
                                  ToolTip="Close (esc)"
                                  DockPanel.Dock="Right" Width="20" Height="20" VerticalAlignment="Top" HorizontalAlignment="Right" VerticalContentAlignment="Stretch" HorizontalContentAlignment="Stretch">
                            <Button.CommandParameter>
@@ -741,7 +742,7 @@
                            </ItemsControl.ItemsPanel>
                            <ItemsControl.ItemTemplate>
                               <DataTemplate>
-                                 <Button FontWeight="Bold" Name="ShortcutButton" Command="{hsv:MethodCommand Goto}" BorderBrush="{DynamicResource Primary}"
+                                 <Button FontWeight="Bold" Name="ShortcutButton" Command="{hsv:MethodCommand Goto}" BorderBrush="{DynamicResource GlassEdge}"
                                          Visibility="{Binding Visible, Converter={StaticResource BoolToVisibility}}">
                                     <Button.Style>
                                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -820,7 +821,7 @@
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                        <DataTemplate>
-                                          <Border Margin="5" BorderThickness="1">
+                                          <Border Margin="5" BorderThickness="1" CornerRadius="7">
                                              <Border.Style>
                                                 <Style TargetType="Border">
                                                    <Setter Property="BorderBrush" Value="Transparent"/>
@@ -838,10 +839,10 @@
                                                    </Style.Triggers>
                                                 </Style>
                                              </Border.Style>
-                                             <Border BorderThickness="1">
+                                             <Border BorderThickness="1" CornerRadius="6">
                                                 <Border.Style>
                                                    <Style TargetType="Border">
-                                                      <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
+                                                      <Setter Property="BorderBrush" Value="{DynamicResource GlassEdge}"/>
                                                       <Style.Triggers>
                                                          <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                                             <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>

@@ -4,7 +4,7 @@
              xmlns:hshmwpfc="clr-namespace:HavenSoft.HexManiac.WPF.Controls"
              xmlns:images="clr-namespace:HavenSoft.HexManiac.Core.ViewModels.Images;assembly=HexManiac.Core"
              xmlns:sys="clr-namespace:System;assembly=mscorlib"
-             Background="{DynamicResource Background}">
+             Background="Transparent">
    <ItemsControl Name="ToolTipContent" ItemsSource="{Binding}">
       <ItemsControl.Resources>
          <hshmwpfc:TextStyleConverter x:Key="TextStyle" />

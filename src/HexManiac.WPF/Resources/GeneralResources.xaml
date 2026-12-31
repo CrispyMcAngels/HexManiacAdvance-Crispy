@@ -4,6 +4,9 @@
                     xmlns:hsv="clr-namespace:HavenSoft.HexManiac.WPF.Resources"
                     xmlns:tools="clr-namespace:HavenSoft.HexManiac.Core.ViewModels.Tools;assembly=HexManiac.Core"
                     xmlns:images="clr-namespace:HavenSoft.HexManiac.Core.ViewModels.Images;assembly=HexManiac.Core">
+   <!-- the corner between two scrollbars -->
+   <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="Transparent"/>
+
    <hsc:BooleanToVisibilityConverter x:Key="BoolToVisibility" />
    <hsc:PaletteColorConverter x:Key="PaletteColorConverter"/>
    <hsc:TilePaletteHueConverter x:Key="TilePaletteHueConverter"/>
@@ -25,27 +28,36 @@
    <!-- Button Style -->
    <Style TargetType="Button">
       <Setter Property="Padding" Value="3"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Backlight}"/>
-      <Setter Property="Background" Value="{DynamicResource Backlight}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource GlassEdge}"/>
+      <Setter Property="Background" Value="{DynamicResource Glass}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
       <Setter Property="Template">
          <Setter.Value>
             <ControlTemplate TargetType="Button">
-               <Border Name="Border"
-                     Padding="{TemplateBinding Padding}"
-                     BorderThickness="{TemplateBinding BorderThickness}"
-                     BorderBrush="{TemplateBinding BorderBrush}"
-                     Background="{TemplateBinding Background}">
-                  <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
-               </Border>
+               <Grid>
+                  <Border Name="Border"
+                        CornerRadius="5"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        Background="{TemplateBinding Background}"/>
+                  <Border Name="Veil" CornerRadius="5" Background="{DynamicResource GlassVeil}" Visibility="Collapsed" IsHitTestVisible="False"/>
+                  <Border BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+                     <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                  </Border>
+               </Grid>
                <ControlTemplate.Triggers>
-                  <Trigger SourceName="Border" Property="IsMouseOver" Value="True">
-                     <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                  <Trigger Property="IsMouseOver" Value="True">
+                     <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource GlassHotEdge}"/>
+                     <Setter TargetName="Veil" Property="Visibility" Value="Visible"/>
+                  </Trigger>
+                  <Trigger Property="IsPressed" Value="True">
+                     <Setter TargetName="Veil" Property="Background" Value="{DynamicResource GlassSelected}"/>
                   </Trigger>
                   <Trigger Property="IsEnabled" Value="False">
-                     <Setter Property="Background" Value="{DynamicResource Background}"/>
+                     <Setter Property="Background" Value="Transparent"/>
                      <Setter Property="Foreground" Value="{DynamicResource Secondary}"/>
+                     <Setter TargetName="Border" Property="Opacity" Value=".4"/>
                   </Trigger>
                </ControlTemplate.Triggers>
             </ControlTemplate>
@@ -54,33 +66,43 @@
    </Style>
 
    <Style TargetType="ToggleButton">
-      <Setter Property="BorderBrush" Value="{DynamicResource Backlight}"/>
-      <Setter Property="Background" Value="{DynamicResource Backlight}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource GlassEdge}"/>
+      <Setter Property="Background" Value="{DynamicResource Glass}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
       <Setter Property="Template">
          <Setter.Value>
             <ControlTemplate TargetType="ToggleButton">
-               <Border Name="Border"
-                     Padding="{TemplateBinding Padding}"
-                     BorderThickness="{TemplateBinding BorderThickness}"
-                     BorderBrush="{TemplateBinding BorderBrush}"
-                     Background="{TemplateBinding Background}">
-                  <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                    VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
-               </Border>
+               <Grid>
+                  <Border Name="Border"
+                        CornerRadius="5"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        Background="{TemplateBinding Background}"/>
+                  <Border Name="Veil" CornerRadius="5" Background="{DynamicResource GlassVeil}" Visibility="Collapsed" IsHitTestVisible="False"/>
+                  <Border BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+                     <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                  </Border>
+               </Grid>
                <ControlTemplate.Triggers>
                   <Trigger Property="IsChecked" Value="True">
-                     <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource Secondary}"/>
+                     <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                     <Setter TargetName="Veil" Property="Visibility" Value="Visible"/>
+                     <Setter TargetName="Veil" Property="Background" Value="{DynamicResource GlassHover}"/>
                   </Trigger>
                   <Trigger Property="IsChecked" Value="False">
                      <Setter Property="Foreground" Value="{DynamicResource Secondary}"/>
                   </Trigger>
-                  <Trigger SourceName="Border" Property="IsMouseOver" Value="True">
-                     <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                  <Trigger Property="IsMouseOver" Value="True">
+                     <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource GlassHotEdge}"/>
+                     <Setter TargetName="Veil" Property="Visibility" Value="Visible"/>
+                  </Trigger>
+                  <Trigger Property="IsPressed" Value="True">
+                     <Setter TargetName="Veil" Property="Background" Value="{DynamicResource GlassSelected}"/>
                   </Trigger>
                   <Trigger Property="IsEnabled" Value="False">
-                     <Setter Property="Background" Value="{DynamicResource Background}"/>
+                     <Setter Property="Background" Value="Transparent"/>
+                     <Setter TargetName="Border" Property="Opacity" Value=".4"/>
                   </Trigger>
                </ControlTemplate.Triggers>
             </ControlTemplate>
@@ -90,25 +112,34 @@
 
    <Style TargetType="RepeatButton">
       <Setter Property="Padding" Value="3"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Backlight}"/>
-      <Setter Property="Background" Value="{DynamicResource Backlight}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource GlassEdge}"/>
+      <Setter Property="Background" Value="{DynamicResource Glass}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="Template">
          <Setter.Value>
             <ControlTemplate TargetType="RepeatButton">
-               <Border Name="Border"
-                     Padding="{TemplateBinding Padding}"
-                     BorderThickness="{TemplateBinding BorderThickness}"
-                     BorderBrush="{TemplateBinding BorderBrush}"
-                     Background="{TemplateBinding Background}">
-                  <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
-               </Border>
+               <Grid>
+                  <Border Name="Border"
+                        CornerRadius="5"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        Background="{TemplateBinding Background}"/>
+                  <Border Name="Veil" CornerRadius="5" Background="{DynamicResource GlassVeil}" Visibility="Collapsed" IsHitTestVisible="False"/>
+                  <Border BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+                     <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                  </Border>
+               </Grid>
                <ControlTemplate.Triggers>
-                  <Trigger SourceName="Border" Property="IsMouseOver" Value="True">
-                     <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                  <Trigger Property="IsMouseOver" Value="True">
+                     <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource GlassHotEdge}"/>
+                     <Setter TargetName="Veil" Property="Visibility" Value="Visible"/>
+                  </Trigger>
+                  <Trigger Property="IsPressed" Value="True">
+                     <Setter TargetName="Veil" Property="Background" Value="{DynamicResource GlassSelected}"/>
                   </Trigger>
                   <Trigger Property="IsEnabled" Value="False">
-                     <Setter Property="Background" Value="{DynamicResource Background}"/>
+                     <Setter Property="Background" Value="Transparent"/>
+                     <Setter TargetName="Border" Property="Opacity" Value=".4"/>
                   </Trigger>
                </ControlTemplate.Triggers>
             </ControlTemplate>
@@ -117,85 +148,47 @@
    </Style>
 
    <Style TargetType="hsc:AngleButton">
-      <Setter Property="Background" Value="{DynamicResource Backlight}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Secondary}"/>
+      <Setter Property="Background" Value="{DynamicResource Glass}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource GlassEdge}"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="Padding" Value="3"/>
       <Setter Property="Template">
          <Setter.Value>
             <ControlTemplate TargetType="hsc:AngleButton">
-               <DockPanel Name="Container" Margin="{TemplateBinding Margin}">
-                  <Path Name="LeftEdge" Fill="{TemplateBinding Background}" Stroke="{TemplateBinding BorderBrush}" DockPanel.Dock="Left"
-                           Width="6" StrokeThickness="1" Margin="0,0,-1,0" Stretch="Fill" SnapsToDevicePixels="True">
-                     <Path.Data>
-                        <PathGeometry>
-                           <PathGeometry.Figures>
-                              <PathFigureCollection>
-                                 <PathFigure StartPoint="1,0">
-                                    <LineSegment Point="{Binding LeftTop, RelativeSource={RelativeSource TemplatedParent}}" />
-                                    <LineSegment Point="{Binding LeftMiddle, RelativeSource={RelativeSource TemplatedParent}}" />
-                                    <LineSegment Point="{Binding LeftBottom, RelativeSource={RelativeSource TemplatedParent}}" />
-                                    <LineSegment Point="1,10"/>
-                                 </PathFigure>
-                              </PathFigureCollection>
-                           </PathGeometry.Figures>
-                        </PathGeometry>
-                     </Path.Data>
-                  </Path>
-                  <Path Name="RightEdge" Fill="{TemplateBinding Background}" Stroke="{TemplateBinding BorderBrush}" DockPanel.Dock="Right"
-                           Width="6" StrokeThickness="1" Margin="-1,0,0,0" Stretch="Fill" SnapsToDevicePixels="True">
-                     <Path.Data>
-                        <PathGeometry>
-                           <PathGeometry.Figures>
-                              <PathFigureCollection>
-                                 <PathFigure StartPoint="-1,0">
-                                    <LineSegment Point="{Binding RightTop, RelativeSource={RelativeSource TemplatedParent}}" />
-                                    <LineSegment Point="{Binding RightMiddle, RelativeSource={RelativeSource TemplatedParent}}" />
-                                    <LineSegment Point="{Binding RightBottom, RelativeSource={RelativeSource TemplatedParent}}" />
-                                    <LineSegment Point="-1,10"/>
-                                 </PathFigure>
-                              </PathFigureCollection>
-                           </PathGeometry.Figures>
-                        </PathGeometry>
-                     </Path.Data>
-                  </Path>
-                  <Border HorizontalAlignment="Stretch" Name="ButtonBorder" BorderThickness="0,1" BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}" SnapsToDevicePixels="True">
+               <Grid Name="Container" Margin="{TemplateBinding Margin}">
+                  <Border Name="ButtonBorder" CornerRadius="4" BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}"/>
+                  <Border Name="Veil" CornerRadius="{Binding CornerRadius, ElementName=ButtonBorder}" Background="{DynamicResource GlassVeil}" Visibility="Collapsed" IsHitTestVisible="False"/>
+                  <Border Name="Inset" Margin="5,1">
                      <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Margin="{TemplateBinding Padding}"/>
                   </Border>
-               </DockPanel>
+               </Grid>
                <ControlTemplate.Triggers>
                   <Trigger Property="Direction" Value="None">
-                     <Setter TargetName="LeftEdge" Property="Width" Value="2"/>
-                     <Setter TargetName="RightEdge" Property="Width" Value="2"/>
+                     <Setter TargetName="ButtonBorder" Property="CornerRadius" Value="4"/>
+                     <Setter TargetName="Inset" Property="Margin" Value="1"/>
                   </Trigger>
                   <Trigger Property="Direction" Value="Left">
-                     <Setter Property="LeftMiddle" Value="-5,5"/>
-                     <Setter Property="RightTop" Value="5,0"/>
-                     <Setter Property="RightBottom" Value="5,10"/>
+                     <Setter TargetName="ButtonBorder" Property="CornerRadius" Value="9,3,3,9"/>
                   </Trigger>
                   <Trigger Property="Direction" Value="Right">
-                     <Setter Property="LeftTop" Value="-5,0"/>
-                     <Setter Property="LeftBottom" Value="-5,10"/>
-                     <Setter Property="RightMiddle" Value="5,5"/>
+                     <Setter TargetName="ButtonBorder" Property="CornerRadius" Value="3,9,9,3"/>
                   </Trigger>
                   <Trigger Property="Direction" Value="Out">
-                     <Setter Property="LeftMiddle" Value="-5,5"/>
-                     <Setter Property="RightMiddle" Value="5,5"/>
+                     <Setter TargetName="ButtonBorder" Property="CornerRadius" Value="9"/>
                   </Trigger>
                   <Trigger Property="Direction" Value="In">
-                     <Setter Property="LeftTop" Value="-5,0"/>
-                     <Setter Property="LeftBottom" Value="-5,10"/>
-                     <Setter Property="RightTop" Value="5,0"/>
-                     <Setter Property="RightBottom" Value="5,10"/>
+                     <Setter TargetName="ButtonBorder" Property="CornerRadius" Value="3"/>
                   </Trigger>
                   <Trigger Property="IsMouseOver" Value="True">
-                     <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="{DynamicResource Accent}"/>
-                     <Setter TargetName="LeftEdge" Property="Stroke" Value="{DynamicResource Accent}"/>
-                     <Setter TargetName="RightEdge" Property="Stroke" Value="{DynamicResource Accent}"/>
+                     <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="{DynamicResource GlassHotEdge}"/>
+                     <Setter TargetName="Veil" Property="Visibility" Value="Visible"/>
+                  </Trigger>
+                  <Trigger Property="IsPressed" Value="True">
+                     <Setter TargetName="Veil" Property="Background" Value="{DynamicResource GlassSelected}"/>
                   </Trigger>
                   <Trigger Property="IsEnabled" Value="False">
-                     <Setter Property="Background" Value="{DynamicResource Background}"/>
+                     <Setter Property="Background" Value="Transparent"/>
                      <Setter Property="Foreground" Value="{DynamicResource Secondary}"/>
                      <Setter Property="Opacity" Value=".5"/>
                   </Trigger>
@@ -210,7 +203,7 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Secondary}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
-      <Setter Property="Background" Value="{DynamicResource Backlight}"/>
+      <Setter Property="Background" Value="{DynamicResource Glass}"/>
       <Setter Property="Template">
          <Setter.Value>
             <ControlTemplate TargetType="Expander">
@@ -255,9 +248,20 @@
 
    <!-- ToolTip Style -->
    <Style TargetType="ToolTip">
-      <Setter Property="Background" Value="{DynamicResource Backlight}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+      <Setter Property="Background" Value="{DynamicResource GlassPopup}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource GlassHotEdge}"/>
       <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
+      <Setter Property="Padding" Value="6,4"/>
+      <Setter Property="Template">
+         <Setter.Value>
+            <ControlTemplate TargetType="ToolTip">
+               <Border CornerRadius="6" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+                  <ContentPresenter/>
+               </Border>
+            </ControlTemplate>
+         </Setter.Value>
+      </Setter>
    </Style>
 
    <!-- Scrollbar style. Based on normal style, but with custom colors. -->
@@ -281,22 +285,22 @@
       <Setter Property="Template">
          <Setter.Value>
             <ControlTemplate TargetType="{x:Type RepeatButton}">
-               <Border x:Name="border" BorderBrush="{DynamicResource Backlight}" BorderThickness="1" Background="{DynamicResource Background}" SnapsToDevicePixels="true">
+               <Border x:Name="border" BorderBrush="Transparent" BorderThickness="1" Background="Transparent" SnapsToDevicePixels="true">
                   <ContentPresenter x:Name="contentPresenter" Focusable="False" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" Margin="{TemplateBinding Padding}" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                </Border>
                <ControlTemplate.Triggers>
                   <Trigger Property="IsMouseOver" Value="true">
-                     <Setter Property="Background" TargetName="border" Value="{DynamicResource Background}"/>
-                     <Setter Property="BorderBrush" TargetName="border" Value="{DynamicResource Backlight}"/>
+                     <Setter Property="Background" TargetName="border" Value="Transparent"/>
+                     <Setter Property="BorderBrush" TargetName="border" Value="Transparent"/>
                   </Trigger>
                   <Trigger Property="IsPressed" Value="true">
-                     <Setter Property="Background" TargetName="border" Value="{DynamicResource Background}"/>
-                     <Setter Property="BorderBrush" TargetName="border" Value="{DynamicResource Backlight}"/>
+                     <Setter Property="Background" TargetName="border" Value="Transparent"/>
+                     <Setter Property="BorderBrush" TargetName="border" Value="Transparent"/>
                   </Trigger>
                   <Trigger Property="IsEnabled" Value="false">
                      <Setter Property="Opacity" TargetName="contentPresenter" Value="0.56"/>
-                     <Setter Property="Background" TargetName="border" Value="{DynamicResource Background}"/>
-                     <Setter Property="BorderBrush" TargetName="border" Value="{DynamicResource Backlight}"/>
+                     <Setter Property="Background" TargetName="border" Value="Transparent"/>
+                     <Setter Property="BorderBrush" TargetName="border" Value="Transparent"/>
                   </Trigger>
                </ControlTemplate.Triggers>
             </ControlTemplate>
@@ -322,13 +326,16 @@
       <Setter Property="Template">
          <Setter.Value>
             <ControlTemplate TargetType="{x:Type Thumb}">
-               <Rectangle x:Name="rectangle" Fill="{DynamicResource Secondary}" Height="{TemplateBinding Height}" SnapsToDevicePixels="True" Width="{TemplateBinding Width}"/>
+               <Grid Background="Transparent">
+                  <Rectangle x:Name="rectangle" RadiusX="4" RadiusY="4" Margin="4,0" Opacity=".7" Fill="{DynamicResource Secondary}" Height="{TemplateBinding Height}" Width="{TemplateBinding Width}"/>
+               </Grid>
                <ControlTemplate.Triggers>
                   <Trigger Property="IsMouseOver" Value="true">
-                     <Setter Property="Fill" TargetName="rectangle" Value="{DynamicResource Secondary}"/>
+                     <Setter Property="Fill" TargetName="rectangle" Value="{DynamicResource Accent}"/>
                   </Trigger>
                   <Trigger Property="IsDragging" Value="true">
-                     <Setter Property="Fill" TargetName="rectangle" Value="{DynamicResource Secondary}"/>
+                     <Setter Property="Fill" TargetName="rectangle" Value="{DynamicResource Accent}"/>
+                     <Setter Property="Opacity" TargetName="rectangle" Value="1"/>
                   </Trigger>
                </ControlTemplate.Triggers>
             </ControlTemplate>
@@ -341,13 +348,16 @@
       <Setter Property="Template">
          <Setter.Value>
             <ControlTemplate TargetType="{x:Type Thumb}">
-               <Rectangle x:Name="rectangle" Fill="{DynamicResource Secondary}" Height="{TemplateBinding Height}" SnapsToDevicePixels="True" Width="{TemplateBinding Width}"/>
+               <Grid Background="Transparent">
+                  <Rectangle x:Name="rectangle" RadiusX="4" RadiusY="4" Margin="0,4" Opacity=".7" Fill="{DynamicResource Secondary}" Height="{TemplateBinding Height}" Width="{TemplateBinding Width}"/>
+               </Grid>
                <ControlTemplate.Triggers>
                   <Trigger Property="IsMouseOver" Value="true">
-                     <Setter Property="Fill" TargetName="rectangle" Value="{DynamicResource Secondary}"/>
+                     <Setter Property="Fill" TargetName="rectangle" Value="{DynamicResource Accent}"/>
                   </Trigger>
                   <Trigger Property="IsDragging" Value="true">
-                     <Setter Property="Fill" TargetName="rectangle" Value="{DynamicResource Secondary}"/>
+                     <Setter Property="Fill" TargetName="rectangle" Value="{DynamicResource Accent}"/>
+                     <Setter Property="Opacity" TargetName="rectangle" Value="1"/>
                   </Trigger>
                </ControlTemplate.Triggers>
             </ControlTemplate>
@@ -357,8 +367,8 @@
    <Style TargetType="{x:Type ScrollBar}">
       <Setter Property="Stylus.IsPressAndHoldEnabled" Value="false"/>
       <Setter Property="Stylus.IsFlicksEnabled" Value="false"/>
-      <Setter Property="Background" Value="{DynamicResource Background}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Backlight}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
       <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
       <Setter Property="BorderThickness" Value="1,0"/>
       <Setter Property="Width" Value="16"/>
@@ -374,7 +384,7 @@
                   </Grid.RowDefinitions>
                   <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}" Grid.Row="1"/>
                   <RepeatButton x:Name="PART_LineUpButton" Command="{x:Static ScrollBar.LineUpCommand}" IsEnabled="{TemplateBinding IsMouseOver}" Style="{StaticResource ScrollBarButton}">
-                     <Path x:Name="ArrowTop" Data="M 0,4 C0,4 0,6 0,6 0,6 3.5,2.5 3.5,2.5 3.5,2.5 7,6 7,6 7,6 7,4 7,4 7,4 3.5,0.5 3.5,0.5 3.5,0.5 0,4 0,4 z" Fill="{DynamicResource Primary}" Margin="3,4,3,3" Stretch="Uniform"/>
+                     <Path x:Name="ArrowTop" Data="M 0,4 C0,4 0,6 0,6 0,6 3.5,2.5 3.5,2.5 3.5,2.5 7,6 7,6 7,6 7,4 7,4 7,4 3.5,0.5 3.5,0.5 3.5,0.5 0,4 0,4 z" Fill="{DynamicResource Secondary}" Margin="3,4,3,3" Stretch="Uniform"/>
                   </RepeatButton>
                   <Track x:Name="PART_Track" IsDirectionReversed="true" IsEnabled="{TemplateBinding IsMouseOver}" Grid.Row="1">
                      <Track.DecreaseRepeatButton>
@@ -388,7 +398,7 @@
                      </Track.Thumb>
                   </Track>
                   <RepeatButton x:Name="PART_LineDownButton" Command="{x:Static ScrollBar.LineDownCommand}" IsEnabled="{TemplateBinding IsMouseOver}" Grid.Row="2" Style="{StaticResource ScrollBarButton}">
-                     <Path x:Name="ArrowBottom" Data="M 0,2.5 C0,2.5 0,0.5 0,0.5 0,0.5 3.5,4 3.5,4 3.5,4 7,0.5 7,0.5 7,0.5 7,2.5 7,2.5 7,2.5 3.5,6 3.5,6 3.5,6 0,2.5 0,2.5 z" Fill="{DynamicResource Primary}" Margin="3,4,3,3" Stretch="Uniform"/>
+                     <Path x:Name="ArrowBottom" Data="M 0,2.5 C0,2.5 0,0.5 0,0.5 0,0.5 3.5,4 3.5,4 3.5,4 7,0.5 7,0.5 7,0.5 7,2.5 7,2.5 7,2.5 3.5,6 3.5,6 3.5,6 0,2.5 0,2.5 z" Fill="{DynamicResource Secondary}" Margin="3,4,3,3" Stretch="Uniform"/>
                   </RepeatButton>
                </Grid>
                <ControlTemplate.Triggers>
@@ -446,7 +456,7 @@
                         </Grid.ColumnDefinitions>
                         <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}" Grid.Column="1"/>
                         <RepeatButton x:Name="PART_LineLeftButton" Command="{x:Static ScrollBar.LineLeftCommand}" IsEnabled="{TemplateBinding IsMouseOver}" Style="{StaticResource ScrollBarButton}">
-                           <Path x:Name="ArrowLeft" Data="M 3.18,7 C3.18,7 5,7 5,7 5,7 1.81,3.5 1.81,3.5 1.81,3.5 5,0 5,0 5,0 3.18,0 3.18,0 3.18,0 0,3.5 0,3.5 0,3.5 3.18,7 3.18,7 z" Fill="{DynamicResource Primary}" Margin="3" Stretch="Uniform"/>
+                           <Path x:Name="ArrowLeft" Data="M 3.18,7 C3.18,7 5,7 5,7 5,7 1.81,3.5 1.81,3.5 1.81,3.5 5,0 5,0 5,0 3.18,0 3.18,0 3.18,0 0,3.5 0,3.5 0,3.5 3.18,7 3.18,7 z" Fill="{DynamicResource Secondary}" Margin="3" Stretch="Uniform"/>
                         </RepeatButton>
                         <Track x:Name="PART_Track" Grid.Column="1" IsEnabled="{TemplateBinding IsMouseOver}">
                            <Track.DecreaseRepeatButton>
@@ -460,7 +470,7 @@
                            </Track.Thumb>
                         </Track>
                         <RepeatButton x:Name="PART_LineRightButton" Grid.Column="2" Command="{x:Static ScrollBar.LineRightCommand}" IsEnabled="{TemplateBinding IsMouseOver}" Style="{StaticResource ScrollBarButton}">
-                           <Path x:Name="ArrowRight" Data="M 1.81,7 C1.81,7 0,7 0,7 0,7 3.18,3.5 3.18,3.5 3.18,3.5 0,0 0,0 0,0 1.81,0 1.81,0 1.81,0 5,3.5 5,3.5 5,3.5 1.81,7 1.81,7 z" Fill="{DynamicResource Primary}" Margin="3" Stretch="Uniform"/>
+                           <Path x:Name="ArrowRight" Data="M 1.81,7 C1.81,7 0,7 0,7 0,7 3.18,3.5 3.18,3.5 3.18,3.5 0,0 0,0 0,0 1.81,0 1.81,0 1.81,0 5,3.5 5,3.5 5,3.5 1.81,7 1.81,7 z" Fill="{DynamicResource Secondary}" Margin="3" Stretch="Uniform"/>
                         </RepeatButton>
                      </Grid>
                      <ControlTemplate.Triggers>
@@ -506,28 +516,30 @@
 
    <!-- Menu style -->
    <Style TargetType="{x:Type Menu}">
-      <Setter Property="Background" Value="{DynamicResource Background}"/>
+      <Setter Property="Background" Value="Transparent"/>
       <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
    </Style>
 
    <Style TargetType="{x:Type MenuItem}">
       <Style.Triggers>
          <Trigger Property="Role" Value="TopLevelHeader">
-            <Setter Property="Background" Value="{DynamicResource Background}"/>
+            <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Template">
                <Setter.Value>
                   <ControlTemplate TargetType="{x:Type MenuItem}">
-                     <Grid Name="ItemBorder" Background="{TemplateBinding Background}">
+                     <Border Name="ItemBorder" CornerRadius="4" Background="{TemplateBinding Background}">
+                     <Grid>
                         <ContentPresenter Margin="10,2" ContentSource="Header" RecognizesAccessKey="True" TextBlock.Foreground="{DynamicResource Primary}"/>
-                        <Popup x:Name="Popup" Placement="Bottom" IsOpen="{TemplateBinding IsSubmenuOpen}" SnapsToDevicePixels="True">
-                           <Border x:Name="SubmenuBorder" BorderThickness="1" Background="{DynamicResource Background}" BorderBrush="{DynamicResource Accent}">
+                        <Popup x:Name="Popup" Placement="Bottom" IsOpen="{TemplateBinding IsSubmenuOpen}" AllowsTransparency="True" SnapsToDevicePixels="True">
+                           <Border x:Name="SubmenuBorder" BorderThickness="1" CornerRadius="0,8,8,8" Padding="3" Background="{DynamicResource GlassPopup}" BorderBrush="{DynamicResource GlassEdge}">
                               <StackPanel Name="ItemsPresenter" IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
                            </Border>
                         </Popup>
                      </Grid>
+                     </Border>
                      <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                           <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource Backlight}" />
+                           <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource GlassHover}" />
                         </Trigger>
                      </ControlTemplate.Triggers>
                   </ControlTemplate>
@@ -535,11 +547,12 @@
             </Setter>
          </Trigger>
          <Trigger Property="Role" Value="SubmenuHeader">
-            <Setter Property="Background" Value="{DynamicResource Background}"/>
+            <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Template">
                <Setter.Value>
                   <ControlTemplate TargetType="{x:Type MenuItem}">
-                     <Grid Name="ItemBorder" Background="{TemplateBinding Background}">
+                     <Border Name="ItemBorder" CornerRadius="4" Background="{TemplateBinding Background}">
+                     <Grid>
                         <Grid.ColumnDefinitions>
                            <ColumnDefinition Width="30"/>
                            <ColumnDefinition Width="*"/>
@@ -551,7 +564,7 @@
                               VerticalAlignment="Center" BorderBrush="{DynamicResource Secondary}"
                               Visibility="{TemplateBinding IsCheckable, Converter={StaticResource BoolToVisibility}}">
                            <Path Width="7" Height="7" StrokeThickness="2" SnapsToDevicePixels="False" 
-                                 x:Name="CheckMark" Stroke="{DynamicResource Accent}" Data="M 0 0 L 7 7 M 0 7 L 7 0" />
+                                 x:Name="CheckMark" Stroke="{DynamicResource Accent}" Data="M 0 3.5 L 2.8 6.3 L 7 .5" />
                         </Border>
                         <ContentPresenter Grid.Column="1" Name="MainContent" Margin="10,5" VerticalAlignment="Center" ContentSource="Header" RecognizesAccessKey="True" TextBlock.Foreground="{DynamicResource Primary}" />
                         <Path Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Center" Fill="{DynamicResource Secondary}" Data="M0,0 L0,2 1,1 Z" Stretch="Uniform" Width="10" Height="10"/>
@@ -564,8 +577,9 @@
                                  PopupAnimation="Fade">
                            <Border x:Name="SubmenuBorder"
                                     SnapsToDevicePixels="True"
-                                    Background="{DynamicResource Background}"
-                                    BorderBrush="{DynamicResource Accent}"
+                                    Background="{DynamicResource GlassPopup}"
+                                    BorderBrush="{DynamicResource GlassEdge}"
+                                    CornerRadius="8" Padding="3"
                                     BorderThickness="1">
                               <ScrollViewer CanContentScroll="True" MaxHeight="200" VerticalScrollBarVisibility="Auto">
                                  <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
@@ -573,9 +587,10 @@
                            </Border>
                         </Popup>
                      </Grid>
+                     </Border>
                      <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                           <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource Backlight}" />
+                           <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource GlassHover}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                            <Setter TargetName="MainContent" Property="TextBlock.Foreground" Value="{DynamicResource Secondary}" />
@@ -590,11 +605,12 @@
             </Setter>
          </Trigger>
          <Trigger Property="Role" Value="SubmenuItem">
-            <Setter Property="Background" Value="{DynamicResource Background}"/>
+            <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Template">
                <Setter.Value>
                   <ControlTemplate TargetType="{x:Type MenuItem}">
-                     <Grid Name="ItemBorder" Background="{TemplateBinding Background}">
+                     <Border Name="ItemBorder" CornerRadius="4" Background="{TemplateBinding Background}">
+                     <Grid>
                         <Grid.ColumnDefinitions>
                            <ColumnDefinition Width="30"/>
                            <ColumnDefinition Width="*"/>
@@ -606,15 +622,16 @@
                               VerticalAlignment="Center" BorderBrush="{DynamicResource Secondary}"
                               Visibility="{TemplateBinding IsCheckable, Converter={StaticResource BoolToVisibility}}">
                            <Path Width="7" Height="7" StrokeThickness="2" SnapsToDevicePixels="False" 
-                                 x:Name="CheckMark" Stroke="{DynamicResource Accent}" Data="M 0 0 L 7 7 M 0 7 L 7 0" />
+                                 x:Name="CheckMark" Stroke="{DynamicResource Accent}" Data="M 0 3.5 L 2.8 6.3 L 7 .5" />
                         </Border>
 
                         <ContentPresenter Grid.Column="1" Name="MainContent" Margin="10,5" VerticalAlignment="Center" ContentSource="Header" RecognizesAccessKey="True" TextBlock.Foreground="{DynamicResource Primary}" />
                         <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{TemplateBinding InputGestureText}" Foreground="{DynamicResource Secondary}" />
                      </Grid>
+                     </Border>
                      <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                           <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource Backlight}" />
+                           <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource GlassHover}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                            <Setter TargetName="MainContent" Property="TextBlock.Foreground" Value="{DynamicResource Secondary}" />
@@ -635,7 +652,7 @@
       <Setter Property="Template">
          <Setter.Value>
             <ControlTemplate TargetType="ContextMenu">
-               <Border Background="{DynamicResource Background}" BorderBrush="{DynamicResource Accent}" BorderThickness="1">
+               <Border Background="{DynamicResource GlassPopup}" BorderBrush="{DynamicResource GlassEdge}" BorderThickness="1" CornerRadius="8" Padding="3">
                   <ItemsPresenter/>
                </Border>
             </ControlTemplate>
@@ -662,19 +679,13 @@
       </Style.Triggers>
    </Style>
 
-   <LinearGradientBrush EndPoint="0,1" x:Key="TopToBottomBrush">
-      <GradientStop Offset="0" Color="{DynamicResource BackgroundColor}"/>
-      <GradientStop Offset=".5" Color="{DynamicResource BackgroundColor}"/>
-      <GradientStop Offset=".5" Color="{DynamicResource SecondaryColor}"/>
-      <GradientStop Offset="1" Color="{DynamicResource SecondaryColor}"/>
-   </LinearGradientBrush>
-
    <!-- TextBox Style -->
    <Style TargetType="TextBox">
-      <Setter Property="Background" Value="{DynamicResource Backlight}"/>
+      <Setter Property="Background" Value="{DynamicResource GlassInset}"/>
       <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
+      <Setter Property="CaretBrush" Value="{DynamicResource Primary}"/>
       <Setter Property="SelectionBrush" Value="{DynamicResource Accent}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource TopToBottomBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource GlassInsetEdge}"/>
       <Setter Property="BorderThickness" Value="1,1,1,1"/>
       <Setter Property="MinHeight" Value="18"/>
       <Setter Property="SnapsToDevicePixels" Value="True"/>
@@ -690,7 +701,7 @@
       <Setter Property="Template">
          <Setter.Value>
             <ControlTemplate TargetType="TextBox">
-               <Border Name="Border" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}">
+               <Border Name="Border" CornerRadius="4" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}">
                   <ScrollViewer Foreground="{TemplateBinding Foreground}" x:Name="PART_ContentHost" />
                </Border>
                <ControlTemplate.Triggers>
@@ -701,7 +712,7 @@
                      <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
                   </Trigger>
                   <Trigger Property="IsEnabled" Value="False">
-                     <Setter Property="Background" Value="{DynamicResource Background}"/>
+                     <Setter Property="Background" Value="Transparent"/>
                      <Setter Property="Foreground" Value="{DynamicResource Secondary}"/>
                      <Setter Property="Opacity" Value=".5"/>
                   </Trigger>
@@ -716,8 +727,8 @@
       <Setter Property="Padding" Value="2"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
-      <Setter Property="Background" Value="{DynamicResource Background}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Background}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
    </Style>
@@ -726,26 +737,17 @@
       <Setter Property="Template">
          <Setter.Value>
             <ControlTemplate TargetType="{x:Type TabItem}">
-               <Border Name="OuterBorder" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource Background}">
-                  <!-- used for the 1-pixel spacing between tabs -->
-                  <Border Name="Border" BorderThickness="1,1,1,0" BorderBrush="{DynamicResource Backlight}" Background="{DynamicResource Backlight}">
-                     <!-- used for selection -->
-                     <Border Name="InnerBorder" BorderThickness="1,1,1,0" Padding="5,3" BorderBrush="{DynamicResource Backlight}">
-                        <!-- used for hover-over before selection -->
-                        <ContentPresenter ContentSource="Header" />
-                     </Border>
-                  </Border>
+               <Border Name="Border" Margin="0,0,3,0" CornerRadius="7,7,0,0" BorderThickness="1,1,1,0" Padding="6,4" BorderBrush="{DynamicResource GlassEdge}" Background="{DynamicResource GlassBar}">
+                  <ContentPresenter ContentSource="Header" />
                </Border>
                <ControlTemplate.Triggers>
-                  <Trigger Property="IsSelected" Value="True">
-                     <Setter TargetName="Border" Property="Background" Value="{DynamicResource Background}"/>
-                     <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource Accent}"/>
-                     <Setter TargetName="InnerBorder" Property="BorderBrush" Value="{DynamicResource Accent}"/>
-                     <Setter TargetName="OuterBorder" Property="BorderBrush" Value="{DynamicResource Background}"/>
-                     <Setter TargetName="Border" Property="Panel.ZIndex" Value="10"/>
-                  </Trigger>
                   <Trigger Property="IsMouseOver" Value="True">
-                     <Setter TargetName="InnerBorder" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                     <Setter TargetName="Border" Property="Background" Value="{DynamicResource GlassVeil}"/>
+                     <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                  </Trigger>
+                  <Trigger Property="IsSelected" Value="True">
+                     <Setter TargetName="Border" Property="Background" Value="{DynamicResource GlassHover}"/>
+                     <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource Accent}"/>
                   </Trigger>
                </ControlTemplate.Triggers>
             </ControlTemplate>
@@ -758,8 +760,9 @@
    <ControlTemplate x:Key="ComboBoxToggleButton" TargetType="{x:Type ToggleButton}">
       <Border x:Name="Border"
                Grid.ColumnSpan="2"
-               Background="{DynamicResource Backlight}"
-               BorderBrush="{DynamicResource Accent}"
+               CornerRadius="5"
+               Background="{DynamicResource Glass}"
+               BorderBrush="{DynamicResource GlassEdge}"
                BorderThickness="1">
          <Path x:Name="Arrow" Width="20"
                Grid.Column="1"
@@ -805,7 +808,7 @@
                             VerticalAlignment="Center"
                             Margin="3,3,23,3"
                             Focusable="True"
-                            Background="{DynamicResource Backlight}"
+                            Background="Transparent"
                             Foreground="{DynamicResource Primary}"
                             Visibility="Hidden"
                             IsReadOnly="{TemplateBinding IsReadOnly}"/>
@@ -823,9 +826,10 @@
                               MaxHeight="{TemplateBinding MaxDropDownHeight}">
                         <Border
                                 x:Name="DropDownBorder"
-                                Background="{DynamicResource Background}"
+                                Background="{DynamicResource GlassPopup}"
                                 BorderThickness="1"
-                                BorderBrush="{DynamicResource Secondary}"/>
+                                CornerRadius="7"
+                                BorderBrush="{DynamicResource GlassEdge}"/>
                         <ScrollViewer Margin="4,6,4,6" SnapsToDevicePixels="True">
                            <ItemsPresenter x:Name="ItemsPresenter" KeyboardNavigation.DirectionalNavigation="Contained" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
                         </ScrollViewer>
@@ -843,7 +847,7 @@
                      <Setter Property="ScrollViewer.CanContentScroll" Value="false"/>
                   </Trigger>
                   <Trigger SourceName="Popup" Property="Popup.AllowsTransparency" Value="true">
-                     <Setter TargetName="DropDownBorder" Property="CornerRadius" Value="0"/>
+                     <Setter TargetName="DropDownBorder" Property="CornerRadius" Value="7"/>
                      <Setter TargetName="DropDownBorder" Property="Margin" Value="0,2,0,0"/>
                   </Trigger>
                   <Trigger Property="IsEditable"  Value="true">
@@ -860,19 +864,20 @@
    <!-- SimpleStyles: ComboBoxItem -->
    <Style x:Key="{x:Type ComboBoxItem}" TargetType="{x:Type ComboBoxItem}">
       <Setter Property="SnapsToDevicePixels" Value="true"/>
-      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
       <Setter Property="OverridesDefaultStyle" Value="true"/>
       <Setter Property="Template">
          <Setter.Value>
             <ControlTemplate TargetType="{x:Type ComboBoxItem}">
                <Border Name="Border"
-                              Padding="2"
+                              Padding="4,2"
+                              CornerRadius="4"
                               SnapsToDevicePixels="true">
                   <ContentPresenter />
                </Border>
                <ControlTemplate.Triggers>
                   <Trigger Property="IsHighlighted" Value="true">
-                     <Setter TargetName="Border" Property="Background" Value="{DynamicResource Backlight}"/>
+                     <Setter TargetName="Border" Property="Background" Value="{DynamicResource GlassHover}"/>
                   </Trigger>
                   <Trigger Property="IsEnabled" Value="false">
                      <Setter Property="Foreground" Value="{DynamicResource Secondary}"/>
@@ -885,7 +890,7 @@
 
    <!-- ListBox Style -->
    <Style TargetType="ListBox">
-      <Setter Property="Background" Value="{DynamicResource Backlight}"/>
+      <Setter Property="Background" Value="{DynamicResource GlassInset}"/>
       <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
       <Setter Property="BorderThickness" Value="0"/>
    </Style>
@@ -893,7 +898,7 @@
       <Setter Property="Template">
          <Setter.Value>
             <ControlTemplate TargetType="{x:Type ListBoxItem}">
-               <Border Padding="5,3" BorderThickness="1" Background="Transparent">
+               <Border Padding="5,3" BorderThickness="1" CornerRadius="4" Background="Transparent">
                   <Border.Style>
                      <Style TargetType="Border">
                         <Style.Triggers>
@@ -912,15 +917,17 @@
 
    <!-- Slider Style -->
    <ControlTemplate x:Key="SliderThumbHorizontalDefault" TargetType="{x:Type Thumb}">
-      <Grid HorizontalAlignment="Center" UseLayoutRounding="True" VerticalAlignment="Center">
-         <Path x:Name="grip" Data="M 0,0 C0,0 11,0 11,0 11,0 11,18 11,18 11,18 0,18 0,18 0,18 0,0 0,0 z" Fill="{TemplateBinding Background}" Stretch="Fill" SnapsToDevicePixels="True" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="1" UseLayoutRounding="True" VerticalAlignment="Center"/>
+      <Grid>
+         <Ellipse Fill="{DynamicResource Accent}"/>
+         <Ellipse Name="grip" Fill="{DynamicResource Glass}" Stroke="{DynamicResource GlassEdge}" StrokeThickness="1"/>
       </Grid>
       <ControlTemplate.Triggers>
          <Trigger Property="IsMouseOver" Value="true">
-            <Setter Property="Stroke" TargetName="grip" Value="{DynamicResource Accent}"/>
+            <Setter Property="Stroke" TargetName="grip" Value="{DynamicResource Primary}"/>
          </Trigger>
          <Trigger Property="IsDragging" Value="true">
-            <Setter Property="Fill" TargetName="grip" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Thumb}}}"/>
+            <Setter Property="Stroke" TargetName="grip" Value="{DynamicResource Primary}"/>
+            <Setter Property="Fill" TargetName="grip" Value="Transparent"/>
          </Trigger>
       </ControlTemplate.Triggers>
    </ControlTemplate>
@@ -934,7 +941,7 @@
          <Setter.Value>
             <ControlTemplate TargetType="{x:Type Slider}">
                <Grid>
-                  <Border x:Name="TrackBackground" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Background="{TemplateBinding Background}" Height="4.0" Margin="5,0" VerticalAlignment="Center"/>
+                  <Border x:Name="TrackBackground" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="2.5" Background="{TemplateBinding Background}" Height="5" Margin="5,0" VerticalAlignment="Center"/>
                   <Track x:Name="PART_Track">
                      <Track.DecreaseRepeatButton>
                         <RepeatButton Command="{x:Static Slider.DecreaseLarge}" Style="{StaticResource RepeatButtonTransparent}"/>
@@ -943,7 +950,7 @@
                         <RepeatButton Command="{x:Static Slider.IncreaseLarge}" Style="{StaticResource RepeatButtonTransparent}"/>
                      </Track.IncreaseRepeatButton>
                      <Track.Thumb>
-                        <Thumb x:Name="Thumb" Focusable="False" Height="18" OverridesDefaultStyle="True" BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}" Foreground="{TemplateBinding Foreground}" Template="{StaticResource SliderThumbHorizontalDefault}" VerticalAlignment="Center" Width="11"/>
+                        <Thumb x:Name="Thumb" Focusable="False" Height="14" OverridesDefaultStyle="True" BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}" Foreground="{TemplateBinding Foreground}" Template="{StaticResource SliderThumbHorizontalDefault}" VerticalAlignment="Center" Width="14"/>
                      </Track.Thumb>
                   </Track>
                </Grid>
@@ -965,8 +972,8 @@
                            Width="13" 
                            Height="13" 
                            Margin="1"
-                           CornerRadius="0" 
-                           Background="{DynamicResource Background}"
+                           CornerRadius="4" 
+                           Background="{DynamicResource GlassInset}"
                            BorderThickness="1"
                            VerticalAlignment="Center"
                            BorderBrush="{DynamicResource Secondary}">
@@ -976,7 +983,7 @@
                               SnapsToDevicePixels="False" 
                               Stroke="{DynamicResource Accent}"
                               StrokeThickness="2"
-                              Data="M 0 0 L 7 7 M 0 7 L 7 0" />
+                              Data="M 0 3.5 L 2.8 6.3 L 7 .5" />
                      </Border>
                   </BulletDecorator.Bullet>
                   <Viewbox Margin="3,0,0,0" HorizontalAlignment="Left">
@@ -991,10 +998,10 @@
                      <Setter TargetName="CheckMark" Property="Data" Value="M 0 7 L 7 0" />
                   </Trigger>
                   <Trigger Property="IsMouseOver" Value="true">
-                     <Setter TargetName="Border" Property="Background" Value="{DynamicResource Backlight}" />
+                     <Setter TargetName="Border" Property="Background" Value="{DynamicResource GlassHover}" />
                   </Trigger>
                   <Trigger Property="IsPressed" Value="true">
-                     <Setter TargetName="Border" Property="Background" Value="{DynamicResource Backlight}" />
+                     <Setter TargetName="Border" Property="Background" Value="{DynamicResource GlassHover}" />
                      <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource Primary}" />
                   </Trigger>
                   <Trigger Property="IsEnabled" Value="false">
@@ -1019,7 +1026,7 @@
                <BulletDecorator Background="Transparent" Width="{TemplateBinding Width}" Height="15">
                   <BulletDecorator.Bullet>
                      <Grid Width="13" Height="13" Margin="1" VerticalAlignment="Center" SnapsToDevicePixels="True">
-                        <Path x:Name="Border" Fill="{DynamicResource Background}" Stroke="{DynamicResource Secondary}" StrokeThickness="1">
+                        <Path x:Name="Border" Fill="{DynamicResource GlassInset}" Stroke="{DynamicResource Secondary}" StrokeThickness="1">
                            <Path.Data>
                               M3,1.5 l 6,0 3,5 -3,5 -6,0 -3,-5 Z
                            </Path.Data>
@@ -1040,10 +1047,10 @@
                      <Setter TargetName="CheckMark" Property="Visibility" Value="Collapsed"/>
                   </Trigger>
                   <Trigger Property="IsMouseOver" Value="true">
-                     <Setter TargetName="Border" Property="Fill" Value="{DynamicResource Backlight}" />
+                     <Setter TargetName="Border" Property="Fill" Value="{DynamicResource GlassHover}" />
                   </Trigger>
                   <Trigger Property="IsPressed" Value="true">
-                     <Setter TargetName="Border" Property="Fill" Value="{DynamicResource Backlight}" />
+                     <Setter TargetName="Border" Property="Fill" Value="{DynamicResource GlassHover}" />
                      <Setter TargetName="Border" Property="Stroke" Value="{DynamicResource Primary}" />
                   </Trigger>
                   <Trigger Property="IsEnabled" Value="false">
@@ -1064,72 +1071,30 @@
       <Setter Property="Template">
          <Setter.Value>
             <ControlTemplate TargetType="hsc:AngleBorder">
-               <DockPanel Name="Container">
-                  <Path Name="LeftEdge" Fill="{TemplateBinding Background}" Stroke="{TemplateBinding BorderBrush}" DockPanel.Dock="Left"
-                           Width="6" Height="18" StrokeThickness="1" Margin="0,0,-1,0" Stretch="Fill" SnapsToDevicePixels="True">
-                     <Path.Data>
-                        <PathGeometry>
-                           <PathGeometry.Figures>
-                              <PathFigureCollection>
-                                 <PathFigure StartPoint="1,0">
-                                    <LineSegment Point="{Binding LeftTop, RelativeSource={RelativeSource TemplatedParent}}" />
-                                    <LineSegment Point="{Binding LeftMiddle, RelativeSource={RelativeSource TemplatedParent}}" />
-                                    <LineSegment Point="{Binding LeftBottom, RelativeSource={RelativeSource TemplatedParent}}" />
-                                    <LineSegment Point="1,10"/>
-                                 </PathFigure>
-                              </PathFigureCollection>
-                           </PathGeometry.Figures>
-                        </PathGeometry>
-                     </Path.Data>
-                  </Path>
-                  <Path Name="RightEdge" Fill="{TemplateBinding Background}" Stroke="{TemplateBinding BorderBrush}" DockPanel.Dock="Right"
-                           Width="6" Height="18" StrokeThickness="1" Margin="-1,0,0,0" Stretch="Fill" SnapsToDevicePixels="True">
-                     <Path.Data>
-                        <PathGeometry>
-                           <PathGeometry.Figures>
-                              <PathFigureCollection>
-                                 <PathFigure StartPoint="-1,0">
-                                    <LineSegment Point="{Binding RightTop, RelativeSource={RelativeSource TemplatedParent}}" />
-                                    <LineSegment Point="{Binding RightMiddle, RelativeSource={RelativeSource TemplatedParent}}" />
-                                    <LineSegment Point="{Binding RightBottom, RelativeSource={RelativeSource TemplatedParent}}" />
-                                    <LineSegment Point="-1,10"/>
-                                 </PathFigure>
-                              </PathFigureCollection>
-                           </PathGeometry.Figures>
-                        </PathGeometry>
-                     </Path.Data>
-                  </Path>
-                  <Border Height="18" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="0,1">
+               <Border Name="Container" CornerRadius="4" VerticalAlignment="Center" Height="18" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+                  <Border Name="Inset" Margin="4,0">
                      <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
                   </Border>
-               </DockPanel>
+               </Border>
                <ControlTemplate.Triggers>
                   <Trigger Property="Direction" Value="None">
-                     <Setter TargetName="LeftEdge" Property="Width" Value="2"/>
-                     <Setter TargetName="RightEdge" Property="Width" Value="2"/>
+                     <Setter TargetName="Container" Property="CornerRadius" Value="4"/>
+                     <Setter TargetName="Inset" Property="Margin" Value="1,0"/>
                   </Trigger>
                   <Trigger Property="Direction" Value="Left">
-                     <Setter Property="LeftMiddle" Value="-5,5"/>
-                     <Setter Property="RightTop" Value="5,0"/>
-                     <Setter Property="RightBottom" Value="5,10"/>
+                     <Setter TargetName="Container" Property="CornerRadius" Value="9,3,3,9"/>
                   </Trigger>
                   <Trigger Property="Direction" Value="Right">
-                     <Setter Property="LeftTop" Value="-5,0"/>
-                     <Setter Property="LeftBottom" Value="-5,10"/>
-                     <Setter Property="RightMiddle" Value="5,5"/>
+                     <Setter TargetName="Container" Property="CornerRadius" Value="3,9,9,3"/>
                   </Trigger>
                   <Trigger Property="Direction" Value="Out">
-                     <Setter Property="LeftMiddle" Value="-5,5"/>
-                     <Setter Property="RightMiddle" Value="5,5"/>
+                     <Setter TargetName="Container" Property="CornerRadius" Value="9"/>
                   </Trigger>
                   <Trigger Property="Direction" Value="In">
-                     <Setter Property="LeftTop" Value="-5,0"/>
-                     <Setter Property="LeftBottom" Value="-5,10"/>
-                     <Setter Property="RightTop" Value="5,0"/>
-                     <Setter Property="RightBottom" Value="5,10"/>
+                     <Setter TargetName="Container" Property="CornerRadius" Value="3"/>
                   </Trigger>
                   <Trigger Property="IsEnabled" Value="False">
-                     <Setter Property="Background" Value="{DynamicResource Background}"/>
+                     <Setter Property="Background" Value="Transparent"/>
                      <Setter Property="Foreground" Value="{DynamicResource Secondary}"/>
                      <Setter Property="Opacity" Value=".5"/>
                   </Trigger>
@@ -1141,85 +1106,43 @@
 
    <!-- Angle TextBox Style -->
    <Style TargetType="hsc:AngleTextBox">
-      <Setter Property="Background" Value="{DynamicResource Backlight}"/>
+      <Setter Property="Background" Value="{DynamicResource GlassInset}"/>
       <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource TopToBottomBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource GlassInsetEdge}"/>
       <Setter Property="MinHeight" Value="18"/>
       <Setter Property="Template">
          <Setter.Value>
             <ControlTemplate TargetType="hsc:AngleTextBox">
-               <DockPanel Name="Container">
-                  <Path Name="LeftEdge" Fill="{TemplateBinding Background}" Stroke="{TemplateBinding BorderBrush}" DockPanel.Dock="Left"
-                           Width="6" Height="{TemplateBinding MinHeight}" StrokeThickness="1" Margin="0,0,-1,0" Stretch="Fill" SnapsToDevicePixels="True">
-                     <Path.Data>
-                        <PathGeometry>
-                           <PathGeometry.Figures>
-                              <PathFigureCollection>
-                                 <PathFigure StartPoint="1,0">
-                                    <LineSegment Point="{Binding LeftTop, RelativeSource={RelativeSource TemplatedParent}}" />
-                                    <LineSegment Point="{Binding LeftMiddle, RelativeSource={RelativeSource TemplatedParent}}" />
-                                    <LineSegment Point="{Binding LeftBottom, RelativeSource={RelativeSource TemplatedParent}}" />
-                                    <LineSegment Point="1,10"/>
-                                 </PathFigure>
-                              </PathFigureCollection>
-                           </PathGeometry.Figures>
-                        </PathGeometry>
-                     </Path.Data>
-                  </Path>
-                  <Path Name="RightEdge" Fill="{TemplateBinding Background}" Stroke="{TemplateBinding BorderBrush}" DockPanel.Dock="Right"
-                           Width="6" Height="{TemplateBinding MinHeight}" StrokeThickness="1" Margin="-1,0,0,0" Stretch="Fill" SnapsToDevicePixels="True">
-                     <Path.Data>
-                        <PathGeometry>
-                           <PathGeometry.Figures>
-                              <PathFigureCollection>
-                                 <PathFigure StartPoint="-1,0">
-                                    <LineSegment Point="{Binding RightTop, RelativeSource={RelativeSource TemplatedParent}}" />
-                                    <LineSegment Point="{Binding RightMiddle, RelativeSource={RelativeSource TemplatedParent}}" />
-                                    <LineSegment Point="{Binding RightBottom, RelativeSource={RelativeSource TemplatedParent}}" />
-                                    <LineSegment Point="-1,10"/>
-                                 </PathFigure>
-                              </PathFigureCollection>
-                           </PathGeometry.Figures>
-                        </PathGeometry>
-                     </Path.Data>
-                  </Path>
-                  <ContentPresenter Height="{TemplateBinding MinHeight}" />
-               </DockPanel>
+               <Border Name="Container" CornerRadius="4" VerticalAlignment="Center" Height="{TemplateBinding MinHeight}" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+                  <Border Name="Inset" Margin="4,0">
+                     <ContentPresenter />
+                  </Border>
+               </Border>
                <ControlTemplate.Triggers>
                   <Trigger Property="Direction" Value="None">
-                     <Setter TargetName="LeftEdge" Property="Width" Value="2"/>
-                     <Setter TargetName="RightEdge" Property="Width" Value="2"/>
+                     <Setter TargetName="Container" Property="CornerRadius" Value="4"/>
+                     <Setter TargetName="Inset" Property="Margin" Value="1,0"/>
                   </Trigger>
                   <Trigger Property="Direction" Value="Left">
-                     <Setter Property="LeftMiddle" Value="-5,5"/>
-                     <Setter Property="RightTop" Value="5,0"/>
-                     <Setter Property="RightBottom" Value="5,10"/>
+                     <Setter TargetName="Container" Property="CornerRadius" Value="9,3,3,9"/>
                   </Trigger>
                   <Trigger Property="Direction" Value="Right">
-                     <Setter Property="LeftTop" Value="-5,0"/>
-                     <Setter Property="LeftBottom" Value="-5,10"/>
-                     <Setter Property="RightMiddle" Value="5,5"/>
+                     <Setter TargetName="Container" Property="CornerRadius" Value="3,9,9,3"/>
                   </Trigger>
                   <Trigger Property="Direction" Value="Out">
-                     <Setter Property="LeftMiddle" Value="-5,5"/>
-                     <Setter Property="RightMiddle" Value="5,5"/>
+                     <Setter TargetName="Container" Property="CornerRadius" Value="9"/>
                   </Trigger>
                   <Trigger Property="Direction" Value="In">
-                     <Setter Property="LeftTop" Value="-5,0"/>
-                     <Setter Property="LeftBottom" Value="-5,10"/>
-                     <Setter Property="RightTop" Value="5,0"/>
-                     <Setter Property="RightBottom" Value="5,10"/>
-                  </Trigger>
-                  <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                     <Setter TargetName="LeftEdge" Property="Stroke" Value="{DynamicResource Accent}"/>
-                     <Setter TargetName="RightEdge" Property="Stroke" Value="{DynamicResource Accent}"/>
+                     <Setter TargetName="Container" Property="CornerRadius" Value="3"/>
                   </Trigger>
                   <Trigger Property="IsMouseOver" Value="True">
-                     <Setter TargetName="LeftEdge" Property="Stroke" Value="{DynamicResource Accent}"/>
-                     <Setter TargetName="RightEdge" Property="Stroke" Value="{DynamicResource Accent}"/>
+                     <Setter TargetName="Container" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                  </Trigger>
+                  <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                     <Setter TargetName="Container" Property="BorderBrush" Value="{DynamicResource GlassHotEdge}"/>
                   </Trigger>
                   <Trigger Property="IsEnabled" Value="False">
-                     <Setter Property="Background" Value="{DynamicResource Background}"/>
+                     <Setter Property="Background" Value="Transparent"/>
                      <Setter Property="Foreground" Value="{DynamicResource Secondary}"/>
                      <Setter Property="Opacity" Value=".5"/>
                   </Trigger>
@@ -1233,90 +1156,47 @@
    <Style TargetType="{x:Type hsc:AngleMenuItem}">
       <Style.Triggers>
          <Trigger Property="Role" Value="TopLevelHeader">
-            <Setter Property="Background" Value="{DynamicResource Backlight}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Secondary}"/>
+            <Setter Property="Background" Value="{DynamicResource Glass}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource GlassEdge}"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="Template">
                <Setter.Value>
                   <ControlTemplate TargetType="{x:Type hsc:AngleMenuItem}">
-                     <DockPanel>
-                        <Path Name="LeftEdge" Fill="{TemplateBinding Background}" Stroke="{TemplateBinding BorderBrush}" DockPanel.Dock="Left"
-                                 Width="6" StrokeThickness="1" Margin="0,0,-1,0" Stretch="Fill" SnapsToDevicePixels="True">
-                           <Path.Data>
-                              <PathGeometry>
-                                 <PathGeometry.Figures>
-                                    <PathFigureCollection>
-                                       <PathFigure StartPoint="1,0">
-                                          <LineSegment Point="{Binding LeftTop, RelativeSource={RelativeSource TemplatedParent}}" />
-                                          <LineSegment Point="{Binding LeftMiddle, RelativeSource={RelativeSource TemplatedParent}}" />
-                                          <LineSegment Point="{Binding LeftBottom, RelativeSource={RelativeSource TemplatedParent}}" />
-                                          <LineSegment Point="1,10"/>
-                                       </PathFigure>
-                                    </PathFigureCollection>
-                                 </PathGeometry.Figures>
-                              </PathGeometry>
-                           </Path.Data>
-                        </Path>
-                        <Path Name="RightEdge" Fill="{TemplateBinding Background}" Stroke="{TemplateBinding BorderBrush}" DockPanel.Dock="Right"
-                                 Width="6" StrokeThickness="1" Margin="-1,0,0,0" Stretch="Fill" SnapsToDevicePixels="True">
-                           <Path.Data>
-                              <PathGeometry>
-                                 <PathGeometry.Figures>
-                                    <PathFigureCollection>
-                                       <PathFigure StartPoint="-1,0">
-                                          <LineSegment Point="{Binding RightTop, RelativeSource={RelativeSource TemplatedParent}}" />
-                                          <LineSegment Point="{Binding RightMiddle, RelativeSource={RelativeSource TemplatedParent}}" />
-                                          <LineSegment Point="{Binding RightBottom, RelativeSource={RelativeSource TemplatedParent}}" />
-                                          <LineSegment Point="-1,10"/>
-                                       </PathFigure>
-                                    </PathFigureCollection>
-                                 </PathGeometry.Figures>
-                              </PathGeometry>
-                           </Path.Data>
-                        </Path>
-                        <Border Name="TopBottomBorder" BorderThickness="0,1" BorderBrush="{TemplateBinding BorderBrush}" SnapsToDevicePixels="True"
-                                Padding="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalAlignment}" Background="{TemplateBinding Background}">
-                           <Grid Name="ItemBorder" Background="{TemplateBinding Background}">
+                     <Grid>
+                        <Border Name="ButtonBorder" CornerRadius="4" BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}"/>
+                        <Border Name="Veil" CornerRadius="{Binding CornerRadius, ElementName=ButtonBorder}" Background="{DynamicResource GlassVeil}" Visibility="Collapsed" IsHitTestVisible="False"/>
+                        <Border Name="Inset" Margin="5,1" Padding="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalAlignment}">
+                           <Grid Background="Transparent">
                               <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" TextBlock.Foreground="{DynamicResource Primary}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
-                              <Popup x:Name="Popup" Placement="Bottom" IsOpen="{TemplateBinding IsSubmenuOpen}" SnapsToDevicePixels="True">
-                                 <Border x:Name="SubmenuBorder" BorderThickness="1" Background="{DynamicResource Background}" BorderBrush="{DynamicResource Accent}">
+                              <Popup x:Name="Popup" Placement="Bottom" IsOpen="{TemplateBinding IsSubmenuOpen}" AllowsTransparency="True" SnapsToDevicePixels="True">
+                                 <Border x:Name="SubmenuBorder" BorderThickness="1" CornerRadius="8" Padding="3" Background="{DynamicResource GlassPopup}" BorderBrush="{DynamicResource GlassEdge}">
                                     <StackPanel Name="ItemsPresenter" IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
                                  </Border>
                               </Popup>
                            </Grid>
                         </Border>
-                     </DockPanel>
+                     </Grid>
                      <ControlTemplate.Triggers>
                         <Trigger Property="Direction" Value="None">
-                           <Setter TargetName="LeftEdge" Property="Width" Value="2"/>
-                           <Setter TargetName="RightEdge" Property="Width" Value="2"/>
+                           <Setter TargetName="ButtonBorder" Property="CornerRadius" Value="4"/>
+                           <Setter TargetName="Inset" Property="Margin" Value="1"/>
                         </Trigger>
                         <Trigger Property="Direction" Value="Left">
-                           <Setter Property="LeftMiddle" Value="-5,5"/>
-                           <Setter Property="RightTop" Value="5,0"/>
-                           <Setter Property="RightBottom" Value="5,10"/>
+                           <Setter TargetName="ButtonBorder" Property="CornerRadius" Value="9,3,3,9"/>
                         </Trigger>
                         <Trigger Property="Direction" Value="Right">
-                           <Setter Property="LeftTop" Value="-5,0"/>
-                           <Setter Property="LeftBottom" Value="-5,10"/>
-                           <Setter Property="RightMiddle" Value="5,5"/>
+                           <Setter TargetName="ButtonBorder" Property="CornerRadius" Value="3,9,9,3"/>
                         </Trigger>
                         <Trigger Property="Direction" Value="Out">
-                           <Setter Property="LeftMiddle" Value="-5,5"/>
-                           <Setter Property="RightMiddle" Value="5,5"/>
+                           <Setter TargetName="ButtonBorder" Property="CornerRadius" Value="9"/>
                         </Trigger>
                         <Trigger Property="Direction" Value="In">
-                           <Setter Property="LeftTop" Value="-5,0"/>
-                           <Setter Property="LeftBottom" Value="-5,10"/>
-                           <Setter Property="RightTop" Value="5,0"/>
-                           <Setter Property="RightBottom" Value="5,10"/>
+                           <Setter TargetName="ButtonBorder" Property="CornerRadius" Value="3"/>
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
-                           <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource Backlight}" />
-                           <Setter TargetName="LeftEdge" Property="Stroke" Value="{DynamicResource Accent}"/>
-                           <Setter TargetName="RightEdge" Property="Stroke" Value="{DynamicResource Accent}"/>
-                           <Setter TargetName="TopBottomBorder" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                           <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="{DynamicResource GlassHotEdge}"/>
+                           <Setter TargetName="Veil" Property="Visibility" Value="Visible"/>
                         </Trigger>
                      </ControlTemplate.Triggers>
                   </ControlTemplate>

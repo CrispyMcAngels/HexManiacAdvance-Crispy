@@ -24,7 +24,7 @@
          <ItemsControl.ItemTemplate>
             <!-- Each card is 400x90, with 100x90 on the left for the icon/title and 300x90 for the description. -->
             <DataTemplate>
-               <Border BorderThickness="1" BorderBrush="{DynamicResource Secondary}" Background="{DynamicResource Backlight}" MouseEnter="OnEnterTutorial">
+               <Border BorderThickness="1" BorderBrush="{DynamicResource Secondary}" Background="{DynamicResource GlassPopup}" MouseEnter="OnEnterTutorial">
                   <Canvas Width="398" Height="88">
                      <Decorator Width="98" Height="78">
                         <Path Data="{Binding Icon, Converter={StaticResource IconConverter}}" Stretch="Uniform" Margin="5,20,5,5" Fill="{DynamicResource Secondary}" />
@@ -50,7 +50,7 @@
          </ItemsControl.ItemContainerStyle>
       </ItemsControl>
       <Path Name="Check" Data="{res:Icon Check}" Fill="{DynamicResource Stream2}" Stretch="Uniform" Width="60" Height="60" Opacity="0" Canvas.Top="0" Canvas.Right="0" IsHitTestVisible="False" />
-      <Border Canvas.Top="-20" Canvas.Right="0" Height="20" Width="110" Background="{DynamicResource Backlight}" BorderBrush="{StaticResource Secondary}"
+      <Border Canvas.Top="-20" Canvas.Right="0" Height="20" Width="110" Background="{DynamicResource GlassPopup}" BorderBrush="{StaticResource Secondary}"
               BorderThickness="1" Visibility="{Binding IsMouseOver, ElementName=ContentPanel, Converter={StaticResource BoolToVisibility}}">
          <Border.ContextMenu>
             <ContextMenu>
@@ -65,7 +65,7 @@
          </TextBlock>
       </Border>
       <Border Canvas.Bottom="0" Canvas.Right="0" Height="20" Width="110" Visibility="{Binding SeeMore, Converter={StaticResource BoolToVisibility}}">
-         <Border Background="{DynamicResource Backlight}" BorderBrush="{StaticResource Secondary}" ToolTipService.InitialShowDelay="0"
+         <Border Background="{DynamicResource GlassPopup}" BorderBrush="{StaticResource Secondary}" ToolTipService.InitialShowDelay="0"
                BorderThickness="1" Visibility="{Binding IsMouseOver, ElementName=ContentPanel, Converter={StaticResource BoolToVisibility}}">
             <Border.ToolTip>
                <ToolTip>

@@ -16,7 +16,7 @@ namespace HavenSoft.HexManiac.WPF.Controls {
 
    public partial class AngleTextBox {
 
-      private static readonly Thickness TextContentThickness = new(0, 1, 0, 1);
+      private static readonly Thickness TextContentThickness = new(0); // the rounded border around it belongs to the template
       private ContextMenu menu;
 
       private bool keepTextBoxForContextMenu;
@@ -145,6 +145,8 @@ namespace HavenSoft.HexManiac.WPF.Controls {
             var textBox = new TextBox {
                UndoLimit = 0,
                BorderThickness = TextContentThickness,
+               Background = System.Windows.Media.Brushes.Transparent,
+               MinHeight = 0,
                VerticalAlignment = VerticalAlignment.Stretch,
             };
             if (ContextMenu != null) {

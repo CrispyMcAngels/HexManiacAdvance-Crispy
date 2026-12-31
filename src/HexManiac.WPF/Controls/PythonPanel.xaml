@@ -3,7 +3,7 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:local="clr-namespace:HavenSoft.HexManiac.WPF.Controls"
       xmlns:hmar="clr-namespace:HavenSoft.HexManiac.WPF.Resources"
-      Background="{DynamicResource Background}">
+      Background="Transparent">
    <Grid>
       <Grid.RowDefinitions>
          <RowDefinition Height="*"/>
@@ -17,6 +17,6 @@
                PreviewKeyDown="PythonTextKeyDown" PreviewMouseWheel="ChangeInputTextSize" />
       <local:AngleButton HorizontalAlignment="Right" Margin="10,0" Grid.Row="1" Content="Run" Direction="Out" Height="24" Command="{hmar:MethodCommand RunPython}"/>
       <TextBox Grid.Row="2" Margin="5" Text="{Binding ResultText}" FontFamily="Consolas" VerticalScrollBarVisibility="Visible"
-               IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="{DynamicResource Background}" />
+               IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" />
    </Grid>
 </UserControl>

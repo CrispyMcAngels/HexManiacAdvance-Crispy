@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:HavenSoft.HexManiac.WPF.Controls"
              AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver"
-             Background="{DynamicResource Background}">
+             Background="{DynamicResource GlassPanel}">
    <UserControl.Resources>
       <local:StudioNullToVisibility x:Key="NullToVisibility"/>
       <local:StudioInverseBoolToVisibility x:Key="InverseBoolToVisibility"/>
@@ -56,7 +56,7 @@
    <Grid>
       <DockPanel>
          <!-- header -->
-         <Border DockPanel.Dock="Top" Padding="10,6" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Backlight}">
+         <Border DockPanel.Dock="Top" Padding="10,6" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource GlassBar}">
             <DockPanel>
                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                   <Button Content="Ricarica dalla ROM" Padding="8,4" Margin="0,0,6,0" Command="{Binding ReloadCommand}"
@@ -80,7 +80,7 @@
                      </RadioButton>
                   </StackPanel>
                   <TextBlock Text="{Binding ExistingInfo}" Style="{StaticResource Faint}" Margin="0,2,0,0"/>
-                  <TextBlock Text="{Binding TargetSummary}" Margin="0,2,0,0" FontSize="11" TextWrapping="Wrap" Foreground="#FFC49A"/>
+                  <TextBlock Text="{Binding TargetSummary}" Margin="0,2,0,0" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource Accent}"/>
                   <TextBlock Text="{Binding ApplyProblems}" Margin="0,2,0,0" FontSize="11" TextWrapping="Wrap">
                      <TextBlock.Style>
                         <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
@@ -113,8 +113,8 @@
                <ColumnDefinition Width="4"/>
                <ColumnDefinition Width="430" MinWidth="260"/>
             </Grid.ColumnDefinitions>
-            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{DynamicResource Backlight}"/>
-            <GridSplitter Grid.Column="3" HorizontalAlignment="Stretch" Background="{DynamicResource Backlight}"/>
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{DynamicResource GlassBar}"/>
+            <GridSplitter Grid.Column="3" HorizontalAlignment="Stretch" Background="{DynamicResource GlassBar}"/>
 
             <!-- left: images, decisions, budget -->
             <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -133,7 +133,7 @@
                      <TextBlock Text="Riduci da solo a 15 colori (1 palette per immagine)" FontSize="11.5" TextWrapping="Wrap"/>
                   </CheckBox>
 
-                  <Border Margin="0,8,0,0" Padding="6" BorderThickness="1" CornerRadius="3" BorderBrush="{DynamicResource Backlight}">
+                  <Border Margin="0,8,0,0" Padding="6" BorderThickness="1" CornerRadius="3" BorderBrush="{DynamicResource GlassBar}">
                      <StackPanel>
                         <TextBlock Text="Sfondo comune a tutti i blocchi" FontWeight="SemiBold" FontSize="11.5"/>
                         <DockPanel Margin="0,4,0,0">
@@ -168,12 +168,12 @@
                               </Border.InputBindings>
                               <Border.Style>
                                  <Style TargetType="Border">
-                                    <Setter Property="BorderBrush" Value="{DynamicResource Backlight}"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource GlassEdge}"/>
                                     <Setter Property="Background" Value="Transparent"/>
                                     <Style.Triggers>
                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                           <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
-                                          <Setter Property="Background" Value="{DynamicResource Backlight}"/>
+                                          <Setter Property="Background" Value="{DynamicResource GlassBar}"/>
                                        </DataTrigger>
                                     </Style.Triggers>
                                  </Style>
@@ -199,7 +199,7 @@
                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                        <ItemsControl.ItemTemplate>
                                           <DataTemplate>
-                                             <Border Margin="0,0,3,3" Padding="4,0" CornerRadius="3" Background="{DynamicResource Background}" ToolTip="{Binding Tip}">
+                                             <Border Margin="0,0,3,3" Padding="4,0" CornerRadius="3" Background="{DynamicResource GlassInset}" ToolTip="{Binding Tip}">
                                                 <StackPanel Orientation="Horizontal">
                                                    <Ellipse Width="8" Height="8" Margin="0,0,3,0" Fill="{Binding Dot}" Visibility="{Binding Dot, Converter={StaticResource NullToVisibility}}"/>
                                                    <TextBlock Text="{Binding Text}" Style="{StaticResource KindText}" TextWrapping="NoWrap"/>
@@ -297,7 +297,7 @@
                                              <ColumnDefinition Width="*"/>
                                           </Grid.ColumnDefinitions>
                                           <TextBlock Text="{Binding Label}" FontSize="11" VerticalAlignment="Center"/>
-                                          <Border Grid.Column="1" Width="150" Height="8" HorizontalAlignment="Left" VerticalAlignment="Center" Background="{DynamicResource Backlight}"
+                                          <Border Grid.Column="1" Width="150" Height="8" HorizontalAlignment="Left" VerticalAlignment="Center" Background="{DynamicResource GlassBar}"
                                                   Visibility="{Binding HasBar, Converter={StaticResource BoolToVisibility}}">
                                              <StackPanel Orientation="Horizontal">
                                                 <Rectangle Width="{Binding ExWidth}" Fill="{DynamicResource Secondary}"/>
@@ -319,7 +319,7 @@
                                              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                              <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                   <Border Width="10" Height="10" Margin="0,0,2,0" BorderThickness="1" BorderBrush="{DynamicResource Backlight}" Background="{Binding}"/>
+                                                   <Border Width="10" Height="10" Margin="0,0,2,0" BorderThickness="1" BorderBrush="{DynamicResource GlassBar}" Background="{Binding}"/>
                                                 </DataTemplate>
                                              </ItemsControl.ItemTemplate>
                                           </ItemsControl>
@@ -453,7 +453,7 @@
                   </ItemsControl.ItemTemplate>
                </ItemsControl>
                <Grid>
-                  <ScrollViewer x:Name="ViewerScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" SizeChanged="ViewerSizeChanged" Background="#FF1E1B26">
+                  <ScrollViewer x:Name="ViewerScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" SizeChanged="ViewerSizeChanged" Background="{DynamicResource GlassInset}">
                      <local:StudioCanvas x:Name="ViewerCanvas" Bitmap="{Binding ViewerBitmap}" Margin="12" HorizontalAlignment="Center" VerticalAlignment="Center"
                                          MouseMove="ViewerMouseMove" MouseLeftButtonDown="ViewerMouseDown" MouseLeftButtonUp="ViewerMouseUp" MouseLeave="ViewerMouseLeave" LostMouseCapture="ViewerLostCapture"
                                          MouseRightButtonDown="ViewerRightDown"/>
@@ -471,7 +471,7 @@
                      <StackPanel Orientation="Horizontal">
                         <TextBlock Text="Consigli"/>
                         <Border Margin="5,0,0,0" Padding="5,0" CornerRadius="6" Background="{DynamicResource Accent}" Visibility="{Binding SuggCount, Converter={StaticResource NullToVisibility}}">
-                           <TextBlock Text="{Binding SuggCount}" FontSize="10" Foreground="{DynamicResource Background}" FontWeight="SemiBold"/>
+                           <TextBlock Text="{Binding SuggCount}" FontSize="10" Foreground="{DynamicResource GlassInset}" FontWeight="SemiBold"/>
                         </Border>
                      </StackPanel>
                   </TabItem.Header>
@@ -491,7 +491,7 @@
                         <ItemsControl ItemsSource="{Binding SuggestionItems}">
                            <ItemsControl.ItemTemplate>
                               <DataTemplate>
-                                 <Border Margin="0,0,0,10" CornerRadius="4" BorderThickness="3,1,1,1" Padding="8" Background="{DynamicResource Backlight}">
+                                 <Border Margin="0,0,0,10" CornerRadius="4" BorderThickness="3,1,1,1" Padding="8" Background="{DynamicResource GlassBar}">
                                     <Border.Style>
                                        <Style TargetType="Border">
                                           <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
@@ -514,7 +514,7 @@
                                           <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                           <ItemsControl.ItemTemplate>
                                              <DataTemplate>
-                                                <Border Margin="0,0,4,3" Padding="3,1" CornerRadius="3" Background="{DynamicResource Background}" ToolTip="{Binding Tip}">
+                                                <Border Margin="0,0,4,3" Padding="3,1" CornerRadius="3" Background="{DynamicResource GlassInset}" ToolTip="{Binding Tip}">
                                                    <Grid>
                                                       <StackPanel Orientation="Horizontal" Visibility="{Binding Text, Converter={StaticResource NullToVisibility}, ConverterParameter=invert}">
                                                          <Border Width="12" Height="12" Background="{Binding From}" BorderThickness="1" BorderBrush="#40FFFFFF"/>
@@ -548,7 +548,7 @@
                                        <ItemsControl ItemsSource="{Binding Options}">
                                           <ItemsControl.ItemTemplate>
                                              <DataTemplate>
-                                                <Border Margin="0,4,0,0" Padding="6" CornerRadius="3" Background="{DynamicResource Background}">
+                                                <Border Margin="0,4,0,0" Padding="6" CornerRadius="3" Background="{DynamicResource GlassInset}">
                                                    <StackPanel>
                                                       <DockPanel>
                                                          <Button DockPanel.Dock="Right" Style="{StaticResource Small}" Margin="6,0,0,0" Content="Scegli" Command="{Binding Choose}"/>
@@ -600,7 +600,7 @@
                <TabItem Header="Palette">
                   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                      <StackPanel Margin="8">
-                     <Border Padding="6" Margin="0,0,0,8" CornerRadius="3" Background="{DynamicResource Backlight}">
+                     <Border Padding="6" Margin="0,0,0,8" CornerRadius="3" Background="{DynamicResource GlassBar}">
                         <StackPanel>
                            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                               <TextBlock Text="Dividi le palette:" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0"/>
@@ -712,7 +712,7 @@
                               <TextBlock Text="{Binding PickBanner}" FontSize="11.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
                            </DockPanel>
                         </Border>
-                        <Border Padding="6" Margin="0,0,0,6" CornerRadius="3" Background="{DynamicResource Backlight}" Visibility="{Binding ShowPlaceBar, Converter={StaticResource BoolToVisibility}}">
+                        <Border Padding="6" Margin="0,0,0,6" CornerRadius="3" Background="{DynamicResource GlassBar}" Visibility="{Binding ShowPlaceBar, Converter={StaticResource BoolToVisibility}}">
                            <StackPanel>
                               <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                                  <TextBlock Text="Oggetto:" FontSize="11" VerticalAlignment="Center" Margin="0,0,4,0"/>
@@ -760,8 +760,8 @@
       </DockPanel>
 
       <Popup x:Name="TipPopup" Placement="Relative" PlacementTarget="{Binding RelativeSource={RelativeSource AncestorType=UserControl}}" AllowsTransparency="True" IsHitTestVisible="False">
-         <Border Background="#F0201C2A" BorderBrush="{DynamicResource Accent}" BorderThickness="1" Padding="6,4" CornerRadius="3" MaxWidth="320">
-            <TextBlock x:Name="TipText" Foreground="#FFE6E0F5" FontSize="11.5" TextWrapping="Wrap"/>
+         <Border Background="{DynamicResource GlassPopup}" BorderBrush="{DynamicResource Accent}" BorderThickness="1" Padding="6,4" CornerRadius="3" MaxWidth="320">
+            <TextBlock x:Name="TipText" Foreground="{DynamicResource Primary}" FontSize="11.5" TextWrapping="Wrap"/>
          </Border>
       </Popup>
    </Grid>

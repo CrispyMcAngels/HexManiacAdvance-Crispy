@@ -40,8 +40,8 @@
       <Decorator IsHitTestVisible="False" Width="30" Height="30" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="96,-60,0,0" Name="UndoButtonWidget" />
 
       <!-- Blocks Panel -->
-      <DockPanel Grid.Column="0" Grid.RowSpan="2" Panel.ZIndex="1" Name="BlockPanel" Background="{DynamicResource Background}" MouseWheel="EatMouseWheel">
-         <Rectangle Fill="{DynamicResource Backlight}" Width="1" DockPanel.Dock="Right" />
+      <DockPanel Grid.Column="0" Grid.RowSpan="2" Panel.ZIndex="1" Name="BlockPanel" Background="{DynamicResource GlassPanel}" MouseWheel="EatMouseWheel">
+         <Rectangle Fill="{DynamicResource GlassEdge}" Width="1" DockPanel.Dock="Right" />
          <Grid DockPanel.Dock="Top">
             <local:AngleBorder Content="Blocks" Direction="Out" Width="100" HorizontalContentAlignment="Center" Margin="0,0,0,4" />
             <Button Width="20" Height="20" HorizontalAlignment="Right" Margin="1" Command="{res:MethodCommand Cancel}">
@@ -350,7 +350,7 @@
       </DockPanel>
 
       <!-- Events Panel -->
-      <DockPanel Grid.Column="0" Grid.RowSpan="2" Background="{DynamicResource Background}" Panel.ZIndex="1" Name="EventPanel"
+      <DockPanel Grid.Column="0" Grid.RowSpan="2" Background="{DynamicResource GlassPanel}" Panel.ZIndex="1" Name="EventPanel"
          Width="{Binding ActualWidth, ElementName=BlockPanel}" Visibility="{Binding ShowEventPanel, Converter={StaticResource BoolToVisibility}}">
          <Grid DockPanel.Dock="Top" >
             <local:AngleBorder Width="100" Content="Events" HorizontalContentAlignment="Center" Direction="Out" />
@@ -610,7 +610,7 @@
                            <local:AngleBorder Direction="Right" HorizontalAlignment="Left" Margin="4,10,0,0">
                               <TextBlock Text="Team:" Margin="4,0"/>
                            </local:AngleBorder>
-                           <Grid Background="{DynamicResource Backlight}" Width="230" HorizontalAlignment="Right">
+                           <Grid Background="{DynamicResource GlassInset}" Width="230" HorizontalAlignment="Right">
                               <Viewbox HorizontalAlignment="Right" Height="{Binding ActualHeight, ElementName=TrainerTeamBox}" Stretch="Uniform" IsHitTestVisible="False" Opacity=".5">
                                  <ItemsControl ItemsSource="{Binding TeamVisualizations}">
                                     <ItemsControl.ItemTemplate>
@@ -659,7 +659,7 @@
                               </TabControl.ItemTemplate>
                               <TabControl.ContentTemplate>
                                  <DataTemplate>
-                                    <Grid Background="{DynamicResource Backlight}">
+                                    <Grid Background="{DynamicResource GlassInset}">
                                        <Viewbox HorizontalAlignment="Right" Height="{Binding ActualHeight, ElementName=TrainerTeamBox}" Stretch="Uniform" IsHitTestVisible="False" Opacity=".5">
                                           <ItemsControl ItemsSource="{Binding TeamVisualizations}">
                                              <ItemsControl.ItemTemplate>
@@ -1078,7 +1078,7 @@
       </DockPanel>
 
       <!-- Header Panel -->
-      <ScrollViewer Grid.Column="0" Grid.RowSpan="2" Background="{DynamicResource Background}" Panel.ZIndex="1" Name="HeaderPanel"
+      <ScrollViewer Grid.Column="0" Grid.RowSpan="2" Background="{DynamicResource GlassPanel}" Panel.ZIndex="1" Name="HeaderPanel"
          Width="{Binding ActualWidth, ElementName=BlockPanel}"
          Visibility="{Binding ShowHeaderPanel, Converter={StaticResource BoolToVisibility}}">
          <StackPanel>
@@ -1139,7 +1139,7 @@
             <Grid Height="20" Margin="0,5">
                <local:AngleButton Content="Data Operations" Width="160" Direction="Out" Padding="2,0" x:Name="DataOperations" />
                <Popup DataContext="{Binding PrimaryMap.MapRepointer}" Width="420" Height="320" IsOpen="{Binding IsChecked, ElementName=DataOperations}" StaysOpen="{Binding IsMouseOver, ElementName=DataOperations}">
-                  <Border Background="{DynamicResource Background}" BorderThickness="1" BorderBrush="{DynamicResource Accent}">
+                  <Border Background="{DynamicResource GlassPopup}" BorderThickness="1" BorderBrush="{DynamicResource Accent}">
                      <Grid>
                         <Grid.RowDefinitions>
                            <RowDefinition />

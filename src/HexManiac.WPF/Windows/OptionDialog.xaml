@@ -5,7 +5,7 @@
         xmlns:hshmcvmt="clr-namespace:HavenSoft.HexManiac.Core.ViewModels.Tools;assembly=HexManiac.Core"
         xmlns:images="clr-namespace:HavenSoft.HexManiac.Core.ViewModels.Images;assembly=HexManiac.Core"
         Title="" Width="450" SizeToContent="Height" MaxHeight="800">
-   <DockPanel Background="{DynamicResource Background}">
+   <DockPanel Background="{DynamicResource Backdrop}">
       <Button Content="Cancel" IsCancel="True" Margin="5" DockPanel.Dock="Bottom" HorizontalAlignment="Right"/>
       <ItemsControl Name="Options" DockPanel.Dock="Bottom" Grid.IsSharedSizeScope="True">
          <ItemsControl.ItemsPanel>

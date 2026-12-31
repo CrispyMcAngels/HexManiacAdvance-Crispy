@@ -61,9 +61,8 @@
             </TextBlock>
          </StackPanel>
 
-         <Border Grid.Row="2" BorderThickness="1" CornerRadius="4" BorderBrush="{DynamicResource Secondary}" Padding="5" Margin="40,0,0,0">
+         <Border Grid.Row="2" BorderThickness="1" CornerRadius="12" BorderBrush="{DynamicResource GlassEdge}" Background="{DynamicResource GlassBar}" Padding="12" Margin="40,0,0,0">
             <Grid>
-               <Rectangle Fill="{DynamicResource Background}" Opacity=".6"/>
                <StackPanel>
                   <TextBlock Text="About" FontSize="20" Margin="0,0,0,0"/>
 
@@ -81,9 +80,8 @@
             </Grid>
          </Border>
 
-         <Border Grid.Column="2" Grid.RowSpan="3" BorderThickness="1" CornerRadius="4" BorderBrush="{DynamicResource Secondary}" Padding="5" Margin="0,0,40,0">
+         <Border Grid.Column="2" Grid.RowSpan="3" BorderThickness="1" CornerRadius="12" BorderBrush="{DynamicResource GlassEdge}" Background="{DynamicResource GlassBar}" Padding="12" Margin="0,0,40,0">
             <Grid>
-               <Rectangle Fill="{DynamicResource Background}" Opacity=".6"/>
                <StackPanel VerticalAlignment="Center">
                   <StackPanel.Resources>
                      <Style TargetType="Border">

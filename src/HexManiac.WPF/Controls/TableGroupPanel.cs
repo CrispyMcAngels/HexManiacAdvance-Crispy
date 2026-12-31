@@ -106,7 +106,7 @@ public partial class TableGroupPanel : FrameworkElement {
 
    protected override void OnRender(DrawingContext dc) {
       base.OnRender(dc);
-      dc.DrawRectangle(Brush(nameof(Theme.Background)), null, new(0, 0, ActualWidth, ActualHeight));
+      dc.DrawRectangle(Brushes.Transparent, null, new(0, 0, ActualWidth, ActualHeight));
       if (Source == null) return;
       var offset = 0;
       var width = (int)ActualWidth;

@@ -21,12 +21,12 @@
             </Style.Triggers>
          </Style>
       </Popup.Style>
-      <Border Name="ScrollBorder" Padding="1" BorderThickness="1" BorderBrush="{DynamicResource Accent}" Background="{DynamicResource Background}">
+      <Border Name="ScrollBorder" Padding="1" BorderThickness="1" BorderBrush="{DynamicResource Accent}" Background="{DynamicResource GlassPopup}" CornerRadius="6">
          <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="200">
             <ItemsControl Name="AutocompleteItems" IsTabStop="False">
                <ItemsControl.ItemTemplate>
                   <DataTemplate>
-                     <Button Content="{Binding DisplayText}" Background="{DynamicResource Background}" PreviewMouseDown="AutocompleteOptionChosen">
+                     <Button Content="{Binding DisplayText}" Background="Transparent" PreviewMouseDown="AutocompleteOptionChosen">
                         <Button.Style>
                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                               <Style.Triggers>

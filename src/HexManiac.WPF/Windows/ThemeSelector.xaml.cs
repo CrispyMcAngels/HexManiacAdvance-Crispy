@@ -16,5 +16,7 @@ namespace HavenSoft.HexManiac.WPF.Windows {
          var viewModel = (Theme)DataContext;
          viewModel.Reset();
       }
+
+      private void ThemeClassic(object sender, System.Windows.RoutedEventArgs e) => ((Theme)DataContext).ResetToClassic();
    }
 }

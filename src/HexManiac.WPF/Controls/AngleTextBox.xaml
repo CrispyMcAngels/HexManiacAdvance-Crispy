@@ -9,5 +9,5 @@
       MouseLeave="UpdateFieldTextBox"
       GotFocus="UpdateFieldTextBox"
       LostFocus="UpdateFieldTextBox">
-   <hsg3hv:TextBoxLookAlike BorderThickness="0,1"/>
+   <hsg3hv:TextBoxLookAlike />
 </UserControl>

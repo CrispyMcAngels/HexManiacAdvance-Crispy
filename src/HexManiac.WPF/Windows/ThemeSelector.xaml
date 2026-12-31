@@ -73,6 +73,9 @@
          <Ellipse Width="30" Height="30" Fill="{Binding Stream1}" Margin="5"/>
       </StackPanel>
       <Button Width="100" Height="25" Grid.Column="1" Content="Close" Click="CloseWindow" Margin="15" VerticalAlignment="Bottom" HorizontalAlignment="Right"/>
-      <Button Width="100" Height="25"  Content="Reset" Click="ThemeReset" VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="15"/>
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="15">
+         <Button Width="100" Height="25" Content="Crispy" Click="ThemeReset" ToolTip="Reset to the default colors of this edition"/>
+         <Button Width="100" Height="25" Content="Classic HMA" Click="ThemeClassic" Margin="8,0,0,0" ToolTip="The grey of the original HexManiacAdvance"/>
+      </StackPanel>
    </Grid>
 </Window>

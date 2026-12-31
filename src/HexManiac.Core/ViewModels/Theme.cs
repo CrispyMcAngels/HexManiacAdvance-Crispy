@@ -17,13 +17,14 @@ namespace HavenSoft.HexManiac.Core.ViewModels {
 
       public Theme(string[] file) {
          Reset();
-         bool acceptingEntries = false;
+         bool acceptingEntries = false, hasSkin = false;
          foreach (var entry in file) {
             var line = entry.ToLower();
             if (line.Contains("[")) acceptingEntries = false;
             if (line.Contains("[theme]")) acceptingEntries = true;
             if (!acceptingEntries) continue;
 
+            if (line.StartsWith("skin")) (hasSkin, isClassic) = (true, line.Contains("classic"));
             if (line.StartsWith("primarycolor")) primaryColor = line.Split("\"".ToCharArray(), StringSplitOptions.RemoveEmptyEntries).Last();
             if (line.StartsWith("backgroundcolor")) backgroundColor = line.Split("\"".ToCharArray(), StringSplitOptions.RemoveEmptyEntries).Last();
             if (line.StartsWith("hueoffset")) double.TryParse(line.Substring(line.IndexOf('=') + 1).Trim(), out hueOffset);
@@ -31,12 +32,18 @@ namespace HavenSoft.HexManiac.Core.ViewModels {
             if (line.StartsWith("accentvalue")) double.TryParse(line.Substring(line.IndexOf('=') + 1).Trim(), out accentValue);
             if (line.StartsWith("highlightbrightness")) double.TryParse(line.Substring(line.IndexOf('=') + 1).Trim(), out highlightBrightness);
          }
+         if (!hasSkin) {
+            // settings from before the Crispy skin: customized colors stay as they were, the untouched defaults become the new ones
+            if (HasClassicColors) Reset();
+            else if (file.Any(line => line.Trim().ToLower() == "[theme]")) isClassic = true;
+         }
          UpdateTheme();
       }
 
       public string[] Serialize() {
          return new[] {
             $"[Theme]",
+            $"Skin = \"{(isClassic ? "Classic" : "Crispy")}\"",
             $"PrimaryColor = \"{PrimaryColor}\"",
             $"BackgroundColor = \"{BackgroundColor}\"",
             $"HueOffset= {HueOffset}",
@@ -46,13 +53,26 @@ namespace HavenSoft.HexManiac.Core.ViewModels {
          };
       }
 
-      public void Reset() {
-         TryUpdate(ref primaryColor, "#DDDDDD", nameof(PrimaryColor));
-         TryUpdate(ref backgroundColor, "#222222", nameof(BackgroundColor));
-         TryUpdate(ref hueOffset, 0.1, nameof(HueOffset));
-         TryUpdate(ref accentSaturation, 0.7, nameof(AccentSaturation));
-         TryUpdate(ref accentValue, 0.7, nameof(AccentValue));
-         TryUpdate(ref highlightBrightness, 0.6, nameof(HighlightBrightness));
+      /// <summary> The Crispy colors: cream text on a roasted brown. </summary>
+      public void Reset() => SetAll(false, "#FBEBD8", "#241713", 0, .75, .9, .6);
+
+      /// <summary> The original colors of HexManiacAdvance. </summary>
+      public void ResetToClassic() => SetAll(true, "#DDDDDD", "#222222", .1, .7, .7, .6);
+
+      /// <summary> True when the accent colors have the same roles as in the original HexManiacAdvance. </summary>
+      private bool isClassic;
+
+      private bool HasClassicColors => primaryColor.ToUpper() == "#DDDDDD" && backgroundColor.ToUpper() == "#222222" &&
+         hueOffset == .1 && accentSaturation == .7 && accentValue == .7 && highlightBrightness == .6;
+
+      private void SetAll(bool classic, string primary, string background, double hue, double saturation, double value, double highlight) {
+         isClassic = classic;
+         TryUpdate(ref primaryColor, primary, nameof(PrimaryColor));
+         TryUpdate(ref backgroundColor, background, nameof(BackgroundColor));
+         TryUpdate(ref hueOffset, hue, nameof(HueOffset));
+         TryUpdate(ref accentSaturation, saturation, nameof(AccentSaturation));
+         TryUpdate(ref accentValue, value, nameof(AccentValue));
+         TryUpdate(ref highlightBrightness, highlight, nameof(HighlightBrightness));
          UpdateTheme();
       }
 
@@ -97,26 +117,31 @@ namespace HavenSoft.HexManiac.Core.ViewModels {
          if (hsbPrimary.bright < hsbBackground.bright) hsbHighlightDark.bright = brightnessTravel;
          Backlight = hsbHighlightDark.ToRgb().ToHexString();
 
-         hsbHighlightLight.sat = 0;
+         hsbHighlightLight.sat *= isClassic ? 0 : 1.5; // Crispy: comments keep a hint of the text's color
          hsbHighlightLight.bright = (hsbBackground.bright + hsbPrimary.bright) / 2;
          Secondary = hsbHighlightLight.ToRgb().ToHexString();
 
          var accent = new List<(double hue, double sat, double bright)>();
          var saturation = accentSaturation * .8 + .2;
          var accentBrightness = accentValue * .6 + .4;
+         if (!isClassic && hsbPrimary.bright < hsbBackground.bright) accentBrightness *= .68; // readable on a light background
          var prototype = (hue: (hueOffset - .5) / 12, sat: saturation, bright: accentBrightness);
          for (int i = 0; i < 8; i++) {
             accent.Add(prototype);
             prototype.hue += 1 / 8.0;
          }
 
+         // Crispy: the accent is the orange one, and the purple is lighter to be readable on brown
+         var (orange, blue, purple) = (accent[1], accent[5], accent[6]);
+         if (!isClassic && hsbPrimary.bright > hsbBackground.bright) purple = (purple.hue, purple.sat * .55, 1 - (1 - purple.bright) * .3);
+
          Error = accent[0].ToRgb().ToHexString();
-         Text1 = accent[1].ToRgb().ToHexString();
+         Text1 = (isClassic ? orange : blue).ToRgb().ToHexString();
          Data1 = accent[2].ToRgb().ToHexString();
          Stream2 = accent[3].ToRgb().ToHexString();
          Data2 = accent[4].ToRgb().ToHexString();
-         Accent = accent[5].ToRgb().ToHexString();
-         Text2 = accent[6].ToRgb().ToHexString();
+         Accent = (isClassic ? blue : orange).ToRgb().ToHexString();
+         Text2 = purple.ToRgb().ToHexString();
          Stream1 = accent[7].ToRgb().ToHexString();
          EditBackground = Splice(hsbHighlightDark, accent[2], .1);
 
